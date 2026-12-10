@@ -12,7 +12,7 @@ Obiettivi, perimetro geografico, categoria, segmento, periodo, unità e valuta, 
 
 ## Procedura
 1. **Perimetro.** Fissare geografia, categoria, segmento, periodo, unità e valuta. Stime con unità, valuta o periodo diversi non si confrontano.
-2. **Dati.** Registrare dati primari e secondari con fonte, data e limiti. Una cifra citata dall'utente e non esaminata è `DICHIARATO`, non `VERIFICATO`.
+2. **Dati.** Registrare dati primari e secondari con fonte, data e limiti. Una cifra citata dall'utente con una fonte identificabile (documento, ente) e non esaminata è `DICHIARATO`, non `VERIFICATO`; se la data della fonte non è nota resta `null`, mai la data della conversazione. Una cifra **senza fonte identificabile** ("mi hanno detto che...") è `IPOTESI`. Perimetro, segmento o periodo non forniti restano `null`, non un segnaposto di testo.
 3. **TAM.** Mercato totale nel perimetro definito, con fonte o ipotesi esplicite.
 4. **SAM.** Porzione servibile secondo vincoli espliciti (formato, prezzo, canale, area). Se stimata come quota del TAM, la quota è un'ipotesi dichiarata (`top_down`: base × quota).
 5. **SOM.** Quota raggiungibile con capacità e ipotesi documentate (`bottom_up`: quantità × valore unitario). Il SOM è sempre `IPOTESI` o `PROPOSTA`: non è un dato osservabile e non equivale a ricavi ottenibili.
@@ -30,4 +30,4 @@ Scheda come in [market-sizing-template.md](references/market-sizing-template.md)
 - Distinguere analisi preliminare, proposte e verifiche effettive; fonti ufficiali da verificare, ad esempio Eurostat e Istat.
 
 ## Stato di maturità
-Pilota. I casi di [test-cases.md](references/test-cases.md) sono definiti e non ancora eseguiti con un agente. Il validatore controlla forma e ricalcolabilità, non la qualità della stima.
+Pilota. I casi di [test-cases.md](references/test-cases.md) sono stati eseguiti una volta con un agente a cui era stata fornita solo la skill ([eval-results.md](references/eval-results.md)); le regole sulle cifre senza fonte e sui campi non forniti sono state aggiunte dopo e non sono ancora state riprovate. Il validatore controlla forma e ricalcolabilità, non la qualità della stima.
