@@ -36,6 +36,7 @@ def make_complete(a):
     a["segments"] = [seg(a, "SEG-01")]
     a["segments"][0]["characteristics"] = [e for e in a["segments"][0]["characteristics"] if e["status"] == "VERIFICATO"]
     a["gaps"] = []; a["pending_decisions"] = []
+    a["market_total"] = None
     return a
 
 
@@ -229,7 +230,7 @@ class ValidateSegmentation(unittest.TestCase):
         self.bad(a, "outcome: uno tra")
 
     def test_blocked_may_have_no_segments_and_null_subject(self):
-        a = sample(); a["segments"] = []
+        a = sample(); a["segments"] = []; a["market_total"] = None
         self.bad(a, "elenco non vuoto richiesto")
         a["outcome"] = "BLOCCATO_DA_DATI"; a["outcome_reason"] = "Nessun dato fornito"
         a["criteria"] = []
@@ -271,6 +272,97 @@ class ValidateSegmentation(unittest.TestCase):
     def test_size_required_object(self):
         a = sample(); del seg(a, "SEG-01")["size"]
         self.bad(a, "size: oggetto richiesto")
+
+    # --- correzioni dopo la prova con agente isolato (eval-results.md) ---
+    def test_market_total_declared_with_unit_period_source(self):
+        a = sample(); self.assertEqual(a["market_total"]["status"], "DICHIARATO")
+        self.assertEqual(validate(a), [])
+        a = sample(); a.pop("market_total")
+        self.assertEqual(validate(a), [])
+        a = sample(); a["market_total"]["unit"] = None
+        self.bad(a, "unità richiesta")
+        a = sample(); a["market_total"]["period"] = None
+        self.bad(a, "periodo a cui la fonte riferisce il totale")
+        a = sample(); a["market_total"]["source"] = None
+        self.bad(a, "totale di mercato solo con fonte identificabile")
+        a = sample(); a["market_total"].update(status="IPOTESI", source=None)
+        self.bad(a, "totale_mercato con valore solo con stato")
+        a = sample(); a["market_total"]["value"] = 0
+        self.bad(a, "deve essere > 0")
+
+    def test_market_total_incomplete_figure_is_to_confirm(self):
+        a = sample(); m = a["market_total"]
+        m.update(status="DA_CONFERMARE", unit=None, period=None, reason="Periodo e unità non indicati dall'utente")
+        self.assertEqual(validate(a), [])
+        m["reason"] = None
+        self.bad(a, "richiesto per un totale DA_CONFERMARE")
+
+    def test_market_total_conflict_and_complete(self):
+        a = sample(); m = a["market_total"]
+        m.update(value=None, status="CONFLITTO_FONTI", reason="A 2 milioni, B 3,2 milioni", source=None,
+                 sources=[{"ref": "Report A", "date": "2026-03", "examined": False},
+                          {"ref": "Report B", "date": "2026-02", "examined": False}])
+        self.assertEqual(validate(a), [])
+        a = make_complete(sample()); a["market_total"] = copy.deepcopy(sample()["market_total"])
+        self.bad(a, "fonti non esaminate")
+        a["market_total"].update(status="VERIFICATO", source=dict(EXAM))
+        self.assertEqual(validate(a), [])
+
+    def test_market_total_alone_allows_partial_without_segments(self):
+        a = sample(); a["segments"] = []; a["criteria"] = []
+        self.assertEqual(validate(a), [])
+        a["market_total"] = None
+        self.bad(a, "elenco non vuoto richiesto")
+
+    def test_monthly_source_dates(self):
+        a = sample(); item(a, "EVD-01")["source"]["date"] = "2026-01"
+        self.assertEqual(validate(a), [])
+        a = sample(); item(a, "EVD-01")["source"]["date"] = "2026-03"  # as_of 2026-03-01: stesso mese, ammesso
+        self.assertEqual(validate(a), [])
+        a = sample(); item(a, "EVD-01")["source"]["date"] = "2026-04"
+        self.bad(a, "successiva alla data di riferimento")
+        for bad in ("2026", "2026-13", "marzo 2026", "2026-3"):
+            a = sample(); item(a, "EVD-01")["source"]["date"] = bad
+            self.bad(a, "mai un anno solo")
+        a = sample(); a["context"]["as_of"] = "2026-03"
+        self.bad(a, "context.as_of")
+
+    def test_blocked_incompatible_with_results(self):
+        a = sample(); a["outcome"] = "BLOCCATO_DA_FONTI"; a["segments"] = []
+        self.bad(a, "incompatibile con dati VERIFICATI")  # market_total DICHIARATO con valore
+        a["market_total"] = None
+        self.assertEqual(validate(a), [])
+        a = sample(); a["outcome"] = "BLOCCATO_DA_FONTI"; a["market_total"] = None
+        self.bad(a, "incompatibile con dati VERIFICATI")  # segmenti con dati verificati
+        a = sample(); a["outcome"] = "BLOCCATO_DA_DATI"; a["market_total"] = None
+        self.bad(a, "BLOCCATO_DA_DATI richiede segments vuoto")
+
+    def test_blocked_from_sources_allows_nominated_segments_without_values(self):
+        a = sample(); a["outcome"] = "BLOCCATO_DA_FONTI"; a["market_total"] = None
+        a["segments"] = [seg(a, "SEG-02")]
+        a["segments"][0]["characteristics"] = []; a["segments"][0]["needs"] = []
+        a["segments"][0]["size"].update(value=None, status="MANCANTE", reason="Rapporto citato non fornito", source=None, sources=None)
+        self.assertEqual(validate(a), [])
+
+    def test_criterion_types_technical_and_use(self):
+        for t in ("tecnico", "uso"):
+            a = sample(); a["criteria"][1]["type"] = t
+            self.assertEqual(validate(a), [])
+        a = sample(); a["criteria"][1]["type"] = "settore"
+        self.bad(a, "tecnico")
+
+    def test_empty_criteria_allowed_when_not_complete(self):
+        a = sample(); a["criteria"] = []
+        for sg in a["segments"]:
+            sg["criteria_ids"] = []
+        self.assertEqual(validate(a), [])
+        a = make_complete(sample()); a["criteria"] = []; a["segments"][0]["criteria_ids"] = []
+        self.bad(a, "almeno un criterio")
+
+    def test_pasted_excerpt_is_declared_not_verified(self):
+        a = sample(); m = a["market_total"]
+        m["status"] = "VERIFICATO"; m["source"]["examined"] = False
+        self.bad(a, "VERIFICATO richiede fonte esaminata")
 
 
 if __name__ == "__main__":
