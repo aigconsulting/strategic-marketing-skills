@@ -1,0 +1,87 @@
+{
+  "context": {
+    "subject": "Conserve vegetali di qualità, Italia (dato sintetico)",
+    "geography": "Italia",
+    "category": "conserve vegetali confezionate",
+    "segment": "canale GDO",
+    "period": "2025",
+    "unit": "EUR",
+    "currency": "EUR",
+    "as_of": "2026-03-01"
+  },
+  "outcome": "PARZIALE",
+  "outcome_reason": "Il SOM è una stima di capacità non validata; nessun dato di vendita proprio",
+  "cross_check_note": null,
+  "estimates": [
+    {
+      "id": "MKT-01",
+      "level": "TAM",
+      "method": "dichiarato",
+      "value": 3000000000,
+      "inputs": null,
+      "unit": "EUR",
+      "currency": "EUR",
+      "period": "2025",
+      "status": "DICHIARATO",
+      "assumptions": [
+        {
+          "text": "Valore di mercato riportato dalla fonte per il perimetro dichiarato",
+          "status": "DICHIARATO"
+        }
+      ],
+      "source": {
+        "ref": "Rapporto settoriale demo (dato sintetico)",
+        "date": "2026-01-15"
+      },
+      "reason": null
+    },
+    {
+      "id": "MKT-02",
+      "level": "SAM",
+      "method": "top_down",
+      "value": 450000000,
+      "inputs": {
+        "base": 3000000000,
+        "share": 0.15
+      },
+      "unit": "EUR",
+      "currency": "EUR",
+      "period": "2025",
+      "status": "IPOTESI",
+      "assumptions": [
+        {
+          "text": "Quota del TAM servibile con il formato e il prezzo dell'azienda: 15%",
+          "status": "IPOTESI"
+        }
+      ],
+      "source": null,
+      "reason": null
+    },
+    {
+      "id": "MKT-03",
+      "level": "SOM",
+      "method": "bottom_up",
+      "value": 900000,
+      "inputs": {
+        "quantity": 300000,
+        "unit_value": 3.0
+      },
+      "unit": "EUR",
+      "currency": "EUR",
+      "period": "2025",
+      "status": "IPOTESI",
+      "assumptions": [
+        {
+          "text": "300.000 confezioni/anno vendibili con la capacità produttiva dichiarata",
+          "status": "IPOTESI"
+        },
+        {
+          "text": "Ricavo medio 3,00 EUR a confezione al netto del canale",
+          "status": "IPOTESI"
+        }
+      ],
+      "source": null,
+      "reason": null
+    }
+  ]
+}

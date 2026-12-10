@@ -1,20 +1,33 @@
 ---
 name: marketing-market-analyzer
-description: Analizza dimensione, domanda e tendenze di mercato con evidenze e ipotesi esplicite.
+description: Analizza dimensione e domanda di mercato con TAM, SAM e SOM da ipotesi esplicite e stime ricalcolabili, senza promettere ricavi.
 ---
 # Analizza dimensione, domanda e tendenze di mercato
 
 ## Scopo
-Analisi di mercato, segmentazione, posizionamento e piano commerciale. Supporto preliminare indipendente dal bando.
+Dimensionare un mercato in modo tracciabile come supporto preliminare indipendente dal bando. Un dimensionamento non è una previsione di ricavi.
 
 ## Input
-Obiettivi, perimetro, dati, fonti datate, vincoli e criteri approvati. Distinguere dati mancanti da zero.
+Obiettivi, perimetro geografico, categoria, segmento, periodo, unità e valuta, dati con fonti datate, capacità e vincoli dell'azienda se forniti. Distinguere dato mancante da zero. Stati dal [vocabolario comune](https://github.com/aigconsulting/skills-core/blob/main/status-vocabulary.md).
 
 ## Procedura
-Definire perimetro geografico, categoria, segmento, periodo e unità. Raccogliere dati primari e secondari con fonti e limiti. Distinguere TAM, SAM e SOM tramite ipotesi esplicite; non equiparare mercato totale a ricavi ottenibili. Confrontare stime con metodi compatibili.
+1. **Perimetro.** Fissare geografia, categoria, segmento, periodo, unità e valuta. Stime con unità, valuta o periodo diversi non si confrontano.
+2. **Dati.** Registrare dati primari e secondari con fonte, data e limiti. Una cifra citata dall'utente e non esaminata è `DICHIARATO`, non `VERIFICATO`.
+3. **TAM.** Mercato totale nel perimetro definito, con fonte o ipotesi esplicite.
+4. **SAM.** Porzione servibile secondo vincoli espliciti (formato, prezzo, canale, area). Se stimata come quota del TAM, la quota è un'ipotesi dichiarata (`top_down`: base × quota).
+5. **SOM.** Quota raggiungibile con capacità e ipotesi documentate (`bottom_up`: quantità × valore unitario). Il SOM è sempre `IPOTESI` o `PROPOSTA`: non è un dato osservabile e non equivale a ricavi ottenibili.
+6. **Coerenza.** TAM ≥ SAM ≥ SOM nello stesso perimetro. Più metodi sullo stesso livello vanno confrontati con una nota sulla differenza e sulla sua lettura, senza forzare la convergenza.
+7. **Dati mancanti.** Un input assente rende la stima `null` con motivo, mai 0.
+8. **Validare** con `python3 scripts/validate_market.py <scheda.json>` e riportare l'esito (`COMPLETO`, `PARZIALE`, `BLOCCATO_DA_DATI`, `BLOCCATO_DA_FONTI`) con il motivo. Con SOM solo ipotetico l'esito è di norma `PARZIALE`.
 
 ## Output
-Scheda con ID, evidenze, fonte, stato, ipotesi, lacune e decisioni pendenti. Consultare [contratto comune](../references/marketing-contract.md).
+Scheda come in [market-sizing-template.md](references/market-sizing-template.md), con esempio sintetico in [example-market-analysis.json](references/example-market-analysis.json). Contratto comune: [marketing-contract.md](../references/marketing-contract.md). Casi di prova: [test-cases.md](references/test-cases.md).
 
 ## Guardrail
-Non inventare dati, obblighi, risultati, costi o fonti. Nessuna decisione, transazione o azione esterna automatica. Distinguere analisi preliminare, proposte e verifiche effettive.
+- Non inventare dati, quote di mercato, volumi, costi o fonti; nessun ricavo garantito.
+- Non equiparare mercato totale a ricavi ottenibili né presentare il SOM come previsione.
+- Nessuna decisione, transazione o azione esterna automatica.
+- Distinguere analisi preliminare, proposte e verifiche effettive; fonti ufficiali da verificare, ad esempio Eurostat e Istat.
+
+## Stato di maturità
+Pilota. I casi di [test-cases.md](references/test-cases.md) sono definiti e non ancora eseguiti con un agente. Il validatore controlla forma e ricalcolabilità, non la qualità della stima.

@@ -11,3 +11,16 @@ jobs:
         with:
           python-version: '3.12'
       - run: python3 -m unittest discover -s tests -v
+      - name: Validazione della scheda di esempio
+        run: python3 scripts/validate_market.py marketing-market-analyzer/references/example-market-analysis.json
+      - name: Vocabolario di stati (skills-core, commit fissato)
+        uses: actions/checkout@v4
+        with:
+          repository: aigconsulting/skills-core
+          ref: 63b2779f2b6e09548ee006d0ac3c1d9373be2d90
+          path: .skills-core
+      - name: Verifica vocabolario
+        run: |
+          mv .skills-core "$RUNNER_TEMP/skills-core"
+          python3 "$RUNNER_TEMP/skills-core/scripts/check_status_vocabulary.py" . --strict
+
