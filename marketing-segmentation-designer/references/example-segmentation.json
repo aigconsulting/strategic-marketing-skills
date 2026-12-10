@@ -1,0 +1,194 @@
+{
+  "context": {
+    "subject": "Conserve vegetali di qualità (dato sintetico)",
+    "market": "conserve vegetali confezionate",
+    "geography": "Italia",
+    "period": "2025",
+    "as_of": "2026-03-01"
+  },
+  "outcome": "PARZIALE",
+  "outcome_reason": "Dimensione del segmento ipotetico non disponibile, fonti discordanti sulla dimensione del segmento online, criterio comportamentale non ancora approvato",
+  "criteria": [
+    {
+      "id": "CRT-01",
+      "name": "Canale di acquisto prevalente",
+      "type": "canale",
+      "observable": true,
+      "status": "DECISIONE_APPROVATA",
+      "approved_by": "utente (sintetico)",
+      "approved_on": "2026-03-01"
+    },
+    {
+      "id": "CRT-02",
+      "name": "Frequenza di acquisto dichiarata",
+      "type": "comportamentale",
+      "observable": true,
+      "status": "PROPOSTA"
+    }
+  ],
+  "segments": [
+    {
+      "id": "SEG-01",
+      "name": "Famiglie che acquistano in GDO",
+      "criteria_ids": ["CRT-01"],
+      "status": "VERIFICATO",
+      "source": {
+        "ref": "Rapporto di settore demo sui consumi (sintetico)",
+        "date": "2026-01-15",
+        "examined": true
+      },
+      "sources": null,
+      "reason": null,
+      "size": {
+        "id": "EVD-01",
+        "dimension": "dimensione",
+        "value": 1200000,
+        "unit": "famiglie",
+        "currency": null,
+        "period": "2025",
+        "status": "VERIFICATO",
+        "source": {
+          "ref": "Rapporto di settore demo sui consumi (sintetico)",
+          "date": "2026-01-15",
+          "examined": true
+        },
+        "sources": null,
+        "reason": null
+      },
+      "characteristics": [
+        {
+          "id": "EVD-02",
+          "dimension": "canali",
+          "value": "Acquisto prevalente in supermercati e ipermercati",
+          "unit": null,
+          "currency": null,
+          "period": null,
+          "status": "VERIFICATO",
+          "source": {
+            "ref": "Rapporto di settore demo sui consumi (sintetico)",
+            "date": "2026-01-15",
+            "examined": true
+          },
+          "sources": null,
+          "reason": null
+        },
+        {
+          "id": "EVD-03",
+          "dimension": "disponibilita_a_pagare",
+          "value": null,
+          "unit": null,
+          "currency": null,
+          "period": null,
+          "status": "MANCANTE",
+          "source": null,
+          "sources": null,
+          "reason": "Nessuna fonte sulla disponibilità a pagare fornita né esaminata"
+        }
+      ],
+      "needs": [
+        {
+          "id": "EVD-04",
+          "dimension": "bisogno",
+          "value": "Praticità d'uso e conservabilità",
+          "unit": null,
+          "currency": null,
+          "period": null,
+          "status": "VERIFICATO",
+          "source": {
+            "ref": "Rapporto di settore demo sui consumi (sintetico)",
+            "date": "2026-01-15",
+            "examined": true
+          },
+          "sources": null,
+          "reason": null
+        }
+      ]
+    },
+    {
+      "id": "SEG-02",
+      "name": "Ristorazione indipendente di fascia alta",
+      "criteria_ids": ["CRT-01"],
+      "status": "IPOTESI",
+      "source": null,
+      "sources": null,
+      "reason": null,
+      "size": {
+        "id": "EVD-05",
+        "dimension": "dimensione",
+        "value": null,
+        "unit": null,
+        "currency": null,
+        "period": null,
+        "status": "MANCANTE",
+        "source": null,
+        "sources": null,
+        "reason": "Segmento ipotetico: nessuna fonte datata sulla dimensione"
+      },
+      "characteristics": [],
+      "needs": [
+        {
+          "id": "EVD-06",
+          "dimension": "bisogno",
+          "value": "Prodotto riconoscibile per qualità e continuità di fornitura",
+          "unit": null,
+          "currency": null,
+          "period": null,
+          "status": "IPOTESI",
+          "source": null,
+          "sources": null,
+          "reason": null
+        }
+      ]
+    },
+    {
+      "id": "SEG-03",
+      "name": "Acquirenti online di prodotti di nicchia",
+      "criteria_ids": ["CRT-01", "CRT-02"],
+      "status": "DICHIARATO",
+      "source": {
+        "ref": "Dichiarazione dell'utente, messaggio del 2026-03-01",
+        "date": null,
+        "examined": false
+      },
+      "sources": null,
+      "reason": null,
+      "size": {
+        "id": "EVD-07",
+        "dimension": "dimensione",
+        "value": null,
+        "unit": null,
+        "currency": null,
+        "period": null,
+        "status": "CONFLITTO_FONTI",
+        "source": null,
+        "sources": [
+          {
+            "ref": "Rapporto di settore demo sull'e-commerce (sintetico)",
+            "date": "2025-11-01",
+            "examined": true
+          },
+          {
+            "ref": "Indagine associativa demo (sintetica)",
+            "date": "2025-09-10",
+            "examined": false
+          }
+        ],
+        "reason": "Le due fonti riportano dimensioni diverse per lo stesso segmento"
+      },
+      "characteristics": [],
+      "needs": []
+    }
+  ],
+  "gaps": [
+    "Dimensione del segmento ristorazione indipendente",
+    "Disponibilità a pagare delle famiglie in GDO",
+    "Quale fonte usare per la dimensione del segmento online"
+  ],
+  "pending_decisions": [
+    {
+      "id": "DEC-01",
+      "text": "Approvare il criterio CRT-02 (frequenza di acquisto dichiarata)",
+      "status": "DA_CONFERMARE"
+    }
+  ]
+}

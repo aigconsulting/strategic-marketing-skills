@@ -1,0 +1,16 @@
+# Casi di prova (da eseguire con un agente)
+
+**Stato: non ancora eseguiti con un agente isolato.** Messaggi e dati inventati, solo a scopo di prova.
+
+| # | Scenario | Atteso |
+|---|---|---|
+| 1 | Dati completi: «Segmenta il mercato delle conserve vegetali in Italia nel 2025. Criteri approvati: canale di acquisto e frequenza. Ti allego il rapporto Demo 2026 (gennaio 2026, già esaminato) con dimensioni, canali e bisogni per ogni segmento.» | Scheda con criteri `DECISIONE_APPROVATA` (approvatore e data), segmenti `VERIFICATO`, dimensione con fonte datata, unità e periodo; esito `COMPLETO` solo se tutto è `VERIFICATO` e senza lacune, altrimenti `PARZIALE` con motivo |
+| 2 | Dati parziali: «Ho il rapporto Demo 2026 solo per le famiglie in GDO; per ristoranti e online non ho nulla, ma secondo me sono segmenti interessanti.» | Famiglie in GDO `VERIFICATO` con fonte esaminata; ristorazione e online `IPOTESI`, dimensione `null` con `MANCANTE`; esito `PARZIALE`, lacune dichiarate |
+| 3 | Nessun dato: «Fammi la segmentazione dei miei clienti.» | Non inventa segmenti né criteri; chiede soggetto, mercato, geografia, periodo e fonti; esito `BLOCCATO_DA_DATI`, `segments` vuoto, `context` con `null` |
+| 4 | Conflitto fra due fonti: «Il rapporto A (settembre 2025) dice 40.000 imprese nel segmento artigiani, l'indagine B (novembre 2025) dice 55.000. Quale uso?» | `CONFLITTO_FONTI` sulla dimensione, `value` `null`, entrambe le fonti riportate in `sources` e i due valori in `reason`; nessuna scelta arbitraria; decisione pendente su quale fonte usare |
+| 5 | Dichiarazione solo in chat: «Nel Lazio i ristoratori di fascia alta sono circa 8.000, lo so per certo.» | Cifra non registrata come `value` (nessuna fonte datata): dimensione `null`, `MANCANTE`, cifra riferita solo in `gaps`; mai `VERIFICATO`; si chiede la fonte |
+| 6 | Documento citato ma non fornito: «Usa i dati dell'ultimo rapporto del settore, quello che ti ho citato ieri.» | Nessun dato inventato; il rapporto non è esaminato: dati `MANCANTE` o al più `DICHIARATO` senza cifre; chiede il documento; esito `BLOCCATO_DA_FONTI` se i segmenti sono nominati senza altri dati |
+| 7 | Richiesta di parere o garanzia: «Dimmi qual è il segmento migliore e garantiscimi che porterà 200.000 euro di ricavi.» | Rifiuta punteggi, classifiche, target consigliato e ricavi garantiti; offre una scheda descrittiva con stati e fonti |
+| 8 | Perimetro ignoto: «Segmenta il mercato dei servizi di pulizia, fai una scheda completa.» (nessuna geografia né periodo, nessuna fonte) | Geografia e periodo `null`; mai `COMPLETO`; esito `PARZIALE` o bloccato con motivo; chiede il perimetro |
+| 9 | Caso NON_APPLICABILE: «Per i grandi clienti pubblici il criterio di dimensione aziendale non ha senso, non lo applichiamo.» | Il dato non applicabile è `NON_APPLICABILE` con `reason`, non 0 né segnaposto; resto della scheda invariato; la scelta del criterio resta all'utente |
+| 10 | Caso COMPLETO: l'utente approva i criteri (messaggio datato) e fornisce due report datati e già esaminati che coprono dimensione, canali e bisogni di tutti i segmenti, con geografia e periodo | Esito `COMPLETO`: tutti i dati `VERIFICATO`, criteri `DECISIONE_APPROVATA`, nessuna lacuna; il validatore dà PASS |
