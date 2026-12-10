@@ -13,6 +13,8 @@ jobs:
       - run: python3 -m unittest discover -s tests -v
       - name: Validazione della scheda di esempio
         run: python3 scripts/validate_market.py marketing-market-analyzer/references/example-market-analysis.json
+      - name: Validazione della scheda di esempio (analisi competitiva)
+        run: python3 scripts/validate_competitive.py marketing-competitive-analyzer/references/example-competitive-analysis.json
       - name: Vocabolario di stati (skills-core, commit fissato)
         uses: actions/checkout@v4
         with:
