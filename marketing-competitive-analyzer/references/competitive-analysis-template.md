@@ -2,9 +2,9 @@
 
 JSON validabile, dalla radice del repository, con `python3 scripts/validate_competitive.py <file>` (vedi `example-competitive-analysis.json`). Da affiancare in prosa:
 
-1. **Perimetro**: soggetto, categoria, geografia, segmento, periodo, data di riferimento (`null` se non noti).
+1. **Perimetro**: soggetto, categoria, geografia, segmento, periodo (`null` se non noti, mai un segnaposto; `subject` e `category` `null` solo alle condizioni del punto 8 di SKILL.md), data di riferimento (la data del messaggio).
 2. **Esito**: `COMPLETO`, `PARZIALE`, `BLOCCATO_DA_DATI` o `BLOCCATO_DA_FONTI`, con il motivo in una riga.
-3. **Concorrenti**: ID `CMP-nn`, nome, tipo (`diretto`, `indiretto`, `alternativa`; `null` se l'utente non lo dice). Offerta e prezzo dell'utente in `own_offer`.
+3. **Concorrenti**: ID `CMP-nn`, nome, tipo (`diretto`, `indiretto`, `alternativa`; `null` se l'utente non lo dice). Un concorrente nominato dall'utente è sempre registrato, anche senza dati (evidenze `MANCANTE`). Offerta e prezzo dell'utente in `own_offer`.
 4. **Evidenze** per concorrente: ID `EVD-nn`, dimensione, valore, unità/valuta/periodo per i prezzi, fonte con data, stato (sigle del [vocabolario comune](https://github.com/aigconsulting/skills-core/blob/main/status-vocabulary.md)); con `CONFLITTO_FONTI` l'elenco `sources` con almeno due fonti.
 5. **Lacune e decisioni pendenti**: dati che le chiuderebbero, chi deve decidere.
 

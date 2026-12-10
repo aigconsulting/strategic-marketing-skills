@@ -133,6 +133,59 @@ class ValidateCompetitive(unittest.TestCase):
         a["context"]["subject"] = None; a["outcome_reason"] = None
         self.bad(a, "outcome_reason")
 
+    def _declared_only(self):
+        """Scheda senza soggetto/categoria: concorrenti nominati, dati solo dichiarati dall'utente."""
+        a = sample(); a["own_offer"] = None
+        a["outcome"] = "PARZIALE"; a["outcome_reason"] = "Dati solo dichiarati dall'utente"
+        a["context"].update(subject=None, category=None, geography=None, segment=None, period=None)
+        for c in a["competitors"]:
+            for e in c["evidence"]:
+                if e["status"] == "VERIFICATO":
+                    e.update(status="DICHIARATO", source={
+                        "ref": "Dichiarazione dell'utente, messaggio del 2026-03-01", "date": None, "examined": False})
+        for c in a["competitors"]:
+            for e in c["evidence"]:
+                for s in ([e["source"]] if e.get("source") else []) + (e.get("sources") or []):
+                    s["examined"] = False
+        return a
+
+    def test_null_subject_category_allowed_with_named_competitors_if_declared_only(self):
+        a = self._declared_only()
+        self.assertEqual(validate(a), [])
+        # concorrente nominato senza dati, evidenza MANCANTE
+        a = self._declared_only()
+        a["competitors"] = [{"id": "CMP-01", "name": "AlfaDent", "type": None, "evidence": [{
+            "id": "EVD-01", "dimension": "quota_di_mercato", "value": None, "unit": None, "currency": None,
+            "period": None, "status": "MANCANTE", "source": None, "sources": None,
+            "reason": "Nessuna fonte identificabile"}]}]
+        a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.assertEqual(validate(a), [])
+        # concorrenti senza evidenze
+        a["competitors"] = [{"id": "CMP-01", "name": "GammaTech", "type": None, "evidence": []}]
+        self.assertEqual(validate(a), [])
+
+    def test_null_subject_category_still_rejected_with_examined_data_or_complete(self):
+        a = self._declared_only()
+        e = next(e for c in a["competitors"] for e in c["evidence"] if e["status"] == "DICHIARATO")
+        e["status"] = "VERIFICATO"; e["source"] = {"ref": "Listino", "date": "2026-02-10", "examined": True}
+        self.bad(a, "context.subject: richiesto")
+        a = self._declared_only()
+        e = next(e for c in a["competitors"] for e in c["evidence"] if e["status"] == "DICHIARATO")
+        e["source"]["examined"] = True  # fonte esaminata ma soggetto ignoto: incoerente
+        self.bad(a, "context.category: richiesto")
+        a = self._declared_only(); a["outcome"] = "COMPLETO"; a["outcome_reason"] = None
+        self.bad(a, "context.subject: richiesto")
+        self.bad(a, "perimetro ignoto")
+
+    def test_text_placeholders_always_rejected(self):
+        for ph in ("n.d.", "Non indicato", "N/A", "da definire", "-", "TBD"):
+            a = self._declared_only()
+            a["context"].update(subject=ph, category=ph, geography=ph)
+            self.bad(a, "context.subject: testo non vuoto richiesto")
+            self.bad(a, "context.geography: testo oppure null")
+        a = self._declared_only(); a["context"].update(subject="Software gestionale", category="gestionali")
+        self.assertEqual(validate(a), [])
+
     def test_own_offer_validated_like_evidence(self):
         a = sample()
         a["own_offer"] = {"name": "Offerta dell'utente", "evidence": [{
