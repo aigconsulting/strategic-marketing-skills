@@ -86,9 +86,16 @@ def validate(doc):
     if not isinstance(ctx, dict):
         errors.append("context: mancante")
         ctx = {}
+    ests = doc.get("estimates")
+    all_null = isinstance(ests, list) and all(
+        isinstance(e, dict) and e.get("value") is None for e in ests)
+    blocked = doc.get("outcome") in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI") and all_null
     for f in ("subject", "geography", "category", "unit", "currency"):
-        if not _text(ctx.get(f)):
-            errors.append(f"context.{f}: richiesto (perimetro e unità definiti)")
+        if _text(ctx.get(f)):
+            continue
+        if f in ("unit", "currency") and blocked and ctx.get(f) is None:
+            continue  # nessun valore stimato: unità e valuta ancora ignote, non si inventano
+        errors.append(f"context.{f}: richiesto (perimetro e unità definiti)")
     for f in ("segment", "period"):
         v = ctx.get(f)
         if v is not None and not _text(v):

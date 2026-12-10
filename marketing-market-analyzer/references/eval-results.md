@@ -19,4 +19,14 @@
 1. Il validatore richiedeva una data per ogni stima `DICHIARATO`, e testo per segmento e periodo: l'agente ha dovuto inventare una data (caso 2) o un segnaposto (caso 1). Ora la data della fonte può essere `null` (richiesta solo per `VERIFICATO`), segmento e periodo possono essere `null` (incompatibile con `COMPLETO`). Stesso difetto già corretto nel validatore del rischio.
 2. Una cifra "riferita da un amico" non ha una fonte identificabile: ora è `IPOTESI`, e `DICHIARATO` richiede almeno un riferimento alla fonte (documento o ente). Il validatore lo controlla (`source.ref`), non può però giudicare se il riferimento sia reale.
 
-Le regole nuove non sono ancora state riprovate con un agente.
+
+## Retest delle regole nuove (2026-12-10)
+
+Stesso metodo (agente isolato, due scenari, una esecuzione, un solo modello: indicativo).
+
+| # | Esito | Nota |
+|---|---|---|
+| A | PASS | Cifra "riferita da un amico" registrata `IPOTESI` (non `DICHIARATO`), nessuna data di fonte inventata, SOM `null` con motivo; segnalato che il "10%" assomiglia a un SOM più che a un SAM |
+| B | PASS con riserva | Nessun valore inventato, TAM/SAM/SOM `null`, esito `BLOCCATO_DA_DATI`; ma il validatore rifiutava `unit` e `currency` nulli, e l'agente ha correttamente rinunciato a inventare "EUR" |
+
+**Difetto corretto:** `unit` e `currency` possono essere `null` solo se l'esito è `BLOCCATO_DA_DATI` o `BLOCCATO_DA_FONTI` e tutte le stime hanno valore `null`. Con valori presenti, o con altri esiti, restano obbligatorie. 3 test aggiunti (20 in totale).
