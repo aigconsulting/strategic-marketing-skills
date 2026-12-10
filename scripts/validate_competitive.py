@@ -50,6 +50,18 @@ def _text(v):
     return isinstance(v, str) and v.strip() != ""
 
 
+PLACEHOLDERS = {
+    "n.d.", "nd", "n/d", "n.a.", "na", "n/a", "non indicato", "non indicata", "non noto", "non nota",
+    "non specificato", "non specificata", "non disponibile", "da definire", "da indicare", "tbd",
+    "sconosciuto", "sconosciuta", "ignoto", "ignota", "unknown", "-", "--", "?", "xxx", "null", "none",
+}
+
+
+def _real_text(v):
+    """Testo non vuoto e non un segnaposto (n.d., non indicato...): per i campi del perimetro."""
+    return _text(v) and v.strip().lower().rstrip(".") not in {p.rstrip(".") for p in PLACEHOLDERS}
+
+
 def _num(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
@@ -162,6 +174,26 @@ def _evidence(ev, tag, ctx, errors):
                 errors.append(f"{tag}.conversion.rate_source.date: successiva alla data di riferimento {as_of}")
 
 
+def _examined_data(doc):
+    """True se una evidenza ha stato VERIFICATO o ha una fonte esaminata (soggetto e categoria diventano obbligatori)."""
+    evs = []
+    for c in doc.get("competitors") or []:
+        if isinstance(c, dict) and isinstance(c.get("evidence"), list):
+            evs += c["evidence"]
+    own = doc.get("own_offer")
+    if isinstance(own, dict) and isinstance(own.get("evidence"), list):
+        evs += own["evidence"]
+    for e in evs:
+        if not isinstance(e, dict):
+            continue
+        if e.get("status") == "VERIFICATO":
+            return True
+        srcs = [e.get("source")] + (e.get("sources") if isinstance(e.get("sources"), list) else [])
+        if any(isinstance(x, dict) and x.get("examined") is True for x in srcs):
+            return True
+    return False
+
+
 def validate(doc):
     errors = []
     if not isinstance(doc, dict):
@@ -175,22 +207,27 @@ def validate(doc):
     outcome = doc.get("outcome")
     comps = doc.get("competitors")
     blocked = outcome in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
-    # subject e category possono essere null solo se la scheda e' bloccata e senza concorrenti
-    nullable_core = blocked and isinstance(comps, list) and not comps
+    # subject e category possono essere null (mai un segnaposto di testo) se la scheda non e' COMPLETO
+    # e: (a) e' bloccata e senza concorrenti, oppure (b) registra concorrenti nominati (con o senza dati
+    # dichiarati dall'utente), purche' nessun dato sia VERIFICATO o tratto da una fonte esaminata
+    # (solo DICHIARATO/IPOTESI/MANCANTE e simili, riferiti al messaggio dell'utente)
+    named = isinstance(comps, list) and bool(comps)
+    nullable_core = outcome in OUTCOMES and outcome != "COMPLETO" and (
+        (blocked and isinstance(comps, list) and not comps) or (named and not _examined_data(doc)))
     for f in ("subject", "category"):
         v = ctx.get(f)
         if v is None and nullable_core:
             continue
         if v is None:
-            errors.append(f"context.{f}: richiesto (null solo con esito BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI e competitors vuoto)")
-        elif not _text(v):
+            errors.append(f"context.{f}: richiesto (null solo con esito non COMPLETO e: bloccata senza concorrenti, oppure dati tutti DICHIARATO/IPOTESI/MANCANTE riferiti al messaggio dell'utente, nessun VERIFICATO né fonte esaminata)")
+        elif not _real_text(v):
             errors.append(f"context.{f}: testo non vuoto richiesto (mai un segnaposto)")
     unknown_scope = False
     for f in ("geography", "segment", "period"):
         v = ctx.get(f)
         if v is None:
             unknown_scope = True
-        elif not _text(v):
+        elif not _real_text(v):
             errors.append(f"context.{f}: testo oppure null se non fornito (non un segnaposto)")
     if unknown_scope and outcome == "COMPLETO":
         errors.append("context: geography, segment o period null (perimetro ignoto) incompatibile con esito COMPLETO")
