@@ -56,9 +56,26 @@ class ValidateMarket(unittest.TestCase):
         a = sample(); est(a, "MKT-02")["assumptions"] = []
         self.bad(a, "ipotesi esplicite richieste")
 
-    def test_declared_needs_dated_source(self):
-        a = sample(); est(a, "MKT-01")["source"]["date"] = "n.d."
-        self.bad(a, "ref e date ISO")
+    def test_declared_needs_source_ref_not_necessarily_date(self):
+        a = sample(); est(a, "MKT-01")["source"]["date"] = None
+        self.assertEqual(validate(a), [])
+        est(a, "MKT-01")["source"]["date"] = "n.d."
+        self.bad(a, "data ISO oppure null")
+        a = sample(); est(a, "MKT-01")["source"] = None
+        self.bad(a, "una cifra senza fonte identificabile è IPOTESI")
+
+    def test_verified_needs_date(self):
+        a = sample(); e = est(a, "MKT-01"); e["status"] = "VERIFICATO"; e["source"]["date"] = None
+        self.bad(a, "richiesta per uno stato VERIFICATO")
+
+    def test_unknown_segment_and_period_are_null_not_placeholders(self):
+        a = sample(); a["context"]["segment"] = None; a["context"]["period"] = None
+        for e in a["estimates"]: e["period"] = None
+        self.assertEqual(validate(a), [])
+        a["context"]["segment"] = ""
+        self.bad(a, "non un segnaposto")
+        a["context"]["segment"] = None; a["outcome"] = "COMPLETO"
+        self.bad(a, "incompatibile con esito COMPLETO")
 
     def test_two_methods_need_cross_check(self):
         a = sample()

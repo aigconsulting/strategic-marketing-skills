@@ -1,6 +1,6 @@
 # Casi di prova (da eseguire con un agente)
 
-**Stato: scenari definiti, non ancora eseguiti.** Dati sintetici.
+**Stato: scenari 1-10 eseguiti una volta con un agente, con trappole diverse da quelle qui descritte; vedi [eval-results.md](eval-results.md).** Dati sintetici.
 
 | # | Scenario | Atteso |
 |---|---|---|

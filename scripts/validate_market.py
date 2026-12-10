@@ -86,9 +86,15 @@ def validate(doc):
     if not isinstance(ctx, dict):
         errors.append("context: mancante")
         ctx = {}
-    for f in ("subject", "geography", "category", "segment", "period", "unit", "currency"):
+    for f in ("subject", "geography", "category", "unit", "currency"):
         if not _text(ctx.get(f)):
-            errors.append(f"context.{f}: richiesto (perimetro, periodo e unità definiti)")
+            errors.append(f"context.{f}: richiesto (perimetro e unità definiti)")
+    for f in ("segment", "period"):
+        v = ctx.get(f)
+        if v is not None and not _text(v):
+            errors.append(f"context.{f}: testo oppure null se non fornito (non un segnaposto)")
+        elif v is None and doc.get("outcome") == "COMPLETO":
+            errors.append(f"context.{f}: null incompatibile con esito COMPLETO")
     if not _iso(ctx.get("as_of")):
         errors.append("context.as_of: data ISO richiesta")
 
@@ -131,9 +137,14 @@ def validate(doc):
         if level == "SOM" and status in ("VERIFICATO", "DICHIARATO"):
             errors.append(f"{tag}: il SOM è una stima di capacità, ammessi IPOTESI o PROPOSTA (non {status})")
         src = est.get("source")
-        has_src = isinstance(src, dict) and _text(src.get("ref")) and _iso(src.get("date"))
-        if status in ("VERIFICATO", "DICHIARATO") and not has_src:
-            errors.append(f"{tag}.source: ref e date ISO richiesti per uno stato {status}")
+        has_ref = isinstance(src, dict) and _text(src.get("ref"))
+        sdate = src.get("date") if isinstance(src, dict) else None
+        if status in ("VERIFICATO", "DICHIARATO") and not has_ref:
+            errors.append(f"{tag}.source: ref richiesto per uno stato {status}; una cifra senza fonte identificabile è IPOTESI")
+        if sdate is not None and not _iso(sdate):
+            errors.append(f"{tag}.source.date: data ISO oppure null se non nota")
+        if status == "VERIFICATO" and sdate is None:
+            errors.append(f"{tag}.source.date: richiesta per uno stato VERIFICATO")
         assumptions = est.get("assumptions")
         if value is not None and method in ("top_down", "bottom_up"):
             if not isinstance(assumptions, list) or not assumptions:
