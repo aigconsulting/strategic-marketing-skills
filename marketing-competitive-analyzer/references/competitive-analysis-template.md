@@ -1,0 +1,11 @@
+# Modello di output: analisi competitiva
+
+JSON validabile con `python3 scripts/validate_competitive.py <file>` (vedi `example-competitive-analysis.json`). Da affiancare in prosa:
+
+1. **Perimetro**: soggetto, categoria, geografia, segmento, periodo, data di riferimento (`null` se non noti).
+2. **Esito**: `COMPLETO`, `PARZIALE`, `BLOCCATO_DA_DATI` o `BLOCCATO_DA_FONTI`, con il motivo in una riga.
+3. **Concorrenti**: ID `CMP-nn`, nome, tipo (`diretto`, `indiretto`, `alternativa`).
+4. **Evidenze** per concorrente: ID `EVD-nn`, dimensione, valore, unità/valuta/periodo per i prezzi, fonte con data, stato (sigle del [vocabolario comune](https://github.com/aigconsulting/skills-core/blob/main/status-vocabulary.md)); con `CONFLITTO_FONTI` l'elenco `sources` con almeno due fonti.
+5. **Lacune e decisioni pendenti**: dati che le chiuderebbero, chi deve decidere.
+
+Regole di forma: dato mancante `null` (mai 0, mai segnaposto); prezzi e quote solo con fonte; nessun punteggio di superiorità, vincitore o previsione garantita.
