@@ -97,6 +97,24 @@ class ValidateMarket(unittest.TestCase):
         a = sample(); a.pop("outcome_reason")
         self.bad(a, "outcome_reason")
 
+    def test_blocked_without_values_allows_null_unit(self):
+        a = sample(); a["outcome"] = "BLOCCATO_DA_DATI"
+        a["context"]["unit"] = None; a["context"]["currency"] = None
+        for e in a["estimates"]:
+            e["value"] = None; e["inputs"] = None; e["unit"] = None; e["currency"] = None
+            e["source"] = None; e["status"] = "IPOTESI"; e["assumptions"] = []
+            e["reason"] = "dati mancanti"
+        a["cross_check_note"] = None
+        self.assertEqual(validate(a), [])
+
+    def test_null_unit_not_allowed_with_values(self):
+        a = sample(); a["context"]["unit"] = None
+        self.bad(a, "context.unit")
+
+    def test_null_unit_not_allowed_when_complete(self):
+        a = sample(); a["outcome"] = "BLOCCATO_DA_DATI"; a["context"]["currency"] = None
+        self.bad(a, "context.currency")
+
     def test_status_outside_vocabulary(self):
         a = sample(); est(a, "MKT-02")["status"] = "STATO_INESISTENTE"
         self.bad(a, "fuori dal vocabolario")
