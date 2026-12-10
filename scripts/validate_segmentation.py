@@ -7,7 +7,9 @@ Regole: stati del vocabolario comune, VERIFICATO solo con fonte esaminata e data
 DICHIARATO con riferimento alla fonte, CONFLITTO_FONTI con almeno due fonti (value null),
 dimensione di un segmento con valore solo con fonte datata (mai stimata), segmento ipotetico
 IPOTESI senza dimensione, criteri osservabili e di tipo ammesso (nessuna inferenza sensibile),
-dato mancante null (mai 0 né segnaposto), COMPLETO incompatibile con perimetro o soggetto
+dato mancante null (mai 0 né segnaposto), totale di mercato (market_total) distinto dalla
+dimensione dei segmenti, date di fonte anche mensili (YYYY-MM), esiti bloccati incompatibili
+con dati con valore o fonti in conflitto, COMPLETO incompatibile con perimetro o soggetto
 ignoto, dati MANCANTE/DA_CONFERMARE, ipotesi o fonti non esaminate, nessun punteggio,
 ranking o previsione garantita.
 """
@@ -23,10 +25,14 @@ STATUSES = (
 )
 STATUS_LIST = ", ".join(STATUSES)
 OUTCOMES = ("COMPLETO", "PARZIALE", "BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
-CRITERION_TYPES = ("geografico", "demografico", "firmografico", "comportamentale", "bisogni", "canale", "valore")
+CRITERION_TYPES = (
+    "geografico", "demografico", "firmografico", "comportamentale", "bisogni", "canale", "valore",
+    "tecnico", "uso",
+)
 CRITERION_STATUSES = ("PROPOSTA", "DECISIONE_APPROVATA", "DA_CONFERMARE")
 CHAR_DIMENSIONS = ("profilo", "comportamento", "canali", "disponibilita_a_pagare", "accessibilita", "attrattivita")
 NEED_DIMENSIONS = ("bisogno",)
+TOTAL_DIMENSIONS = ("totale_mercato",)
 JUDGMENT = ("accessibilita", "attrattivita")
 FORBIDDEN_KEYS = {
     # punteggi, classifiche, raccomandazioni di target, previsioni garantite
@@ -61,6 +67,21 @@ def _iso(v):
         return False
 
 
+def _src_date(v):
+    """Data di una fonte: ISO completa (YYYY-MM-DD) oppure mensile (YYYY-MM)."""
+    if _iso(v):
+        return True
+    if isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}", v):
+        return _iso(v + "-01")
+    return False
+
+
+def _after(d, as_of):
+    """True se la data della fonte (anche mensile) è successiva alla data di riferimento."""
+    full = d + "-01" if len(d) == 7 else d
+    return full > as_of
+
+
 def _text(v):
     return isinstance(v, str) and v.strip() != ""
 
@@ -89,9 +110,9 @@ def _check_source(src, tag, as_of, errors, need_examined):
         errors.append(f"{tag}: oggetto con ref, date ed examined")
         return False
     d = src.get("date")
-    if d is not None and not _iso(d):
-        errors.append(f"{tag}.date: data ISO oppure null se non nota")
-    elif d is not None and _iso(as_of) and d > as_of:
+    if d is not None and not _src_date(d):
+        errors.append(f"{tag}.date: data ISO (YYYY-MM-DD), mensile (YYYY-MM) oppure null se non nota; mai un anno solo né un giorno supposto")
+    elif d is not None and _iso(as_of) and _after(d, as_of):
         errors.append(f"{tag}.date: successiva alla data di riferimento {as_of}")
     if "examined" in src and not isinstance(src["examined"], bool):
         errors.append(f"{tag}.examined: true o false")
@@ -162,9 +183,9 @@ def _evidence(ev, tag, dims, ctx, errors):
             errors.append(f"{tag}.value: testo vuoto o segnaposto non ammesso, usare null")
     elif not _num(value):
         errors.append(f"{tag}.value: numero finito, testo oppure null")
-    numeric_dims = ("dimensione", "disponibilita_a_pagare")
+    numeric_dims = ("dimensione", "disponibilita_a_pagare", "totale_mercato")
     if _num(value) and dim not in numeric_dims:
-        errors.append(f"{tag}.value: un valore numerico è ammesso solo per dimensione e disponibilita_a_pagare; negli altri casi testo")
+        errors.append(f"{tag}.value: un valore numerico è ammesso solo per dimensione, totale_mercato e disponibilita_a_pagare; negli altri casi testo")
     if dim in JUDGMENT:
         if _num(value):
             errors.append(f"{tag}.value: {dim} è una valutazione qualitativa (testo), nessun punteggio")
@@ -175,22 +196,56 @@ def _evidence(ev, tag, dims, ctx, errors):
             errors.append(f"{tag}.value: {dim} deve essere > 0 oppure null (il dato mancante non è 0)")
         if status in ("IPOTESI", "PROPOSTA") or not has_source:
             errors.append(f"{tag}: {dim} solo con fonte identificabile, non stimato né inventato")
-        if not _real_text(ev.get("unit")):
+        partial_total = dim == "totale_mercato" and status == "DA_CONFERMARE"
+        if not _real_text(ev.get("unit")) and not partial_total:
             errors.append(f"{tag}.unit: unità richiesta per un valore numerico")
         if dim == "disponibilita_a_pagare" and not _real_text(ev.get("currency")):
             errors.append(f"{tag}.currency: valuta richiesta per la disponibilità a pagare")
+        if dim == "totale_mercato":
+            if status not in ("VERIFICATO", "DICHIARATO", "DA_CONFERMARE"):
+                errors.append(f"{tag}: totale_mercato con valore solo con stato VERIFICATO, DICHIARATO o DA_CONFERMARE (stati ammessi: {STATUS_LIST})")
+            if status == "DA_CONFERMARE" and not _text(ev.get("reason")):
+                errors.append(f"{tag}.reason: richiesto per un totale DA_CONFERMARE (cosa manca: unità, periodo, conferma della fonte)")
+            if status in ("VERIFICATO", "DICHIARATO") and not _real_text(ev.get("period")):
+                errors.append(f"{tag}.period: periodo a cui la fonte riferisce il totale richiesto; se non noto usare DA_CONFERMARE con reason")
+            if not has_source:
+                errors.append(f"{tag}.source.ref: totale di mercato solo con fonte identificabile")
         if dim == "dimensione":
             if status not in ("VERIFICATO", "DICHIARATO"):
                 errors.append(f"{tag}: dimensione con valore solo con stato VERIFICATO o DICHIARATO (stati ammessi: {STATUS_LIST})")
-            if not (isinstance(src, dict) and _iso(src.get("date"))):
-                errors.append(f"{tag}.source.date: dimensione con valore solo con fonte datata (data ISO della fonte, non del messaggio)")
+            if not (isinstance(src, dict) and _src_date(src.get("date"))):
+                errors.append(f"{tag}.source.date: dimensione con valore solo con fonte datata (data della fonte, YYYY-MM-DD o YYYY-MM, non del messaggio)")
             if not _real_text(ev.get("period")):
                 errors.append(f"{tag}.period: periodo di riferimento richiesto per una dimensione con valore")
     return status
 
 
+def _all_items(doc):
+    items = []
+    if isinstance(doc.get("market_total"), dict):
+        items.append(doc["market_total"])
+    for s in doc.get("segments") or []:
+        if not isinstance(s, dict):
+            continue
+        items.append(s)
+        if isinstance(s.get("size"), dict):
+            items.append(s["size"])
+        for k in ("characteristics", "needs"):
+            if isinstance(s.get(k), list):
+                items += [e for e in s[k] if isinstance(e, dict)]
+    return items
+
+
+def _has_result(doc):
+    """Un risultato registrato: dato VERIFICATO, valore con fonte o conflitto fra fonti."""
+    return any(e.get("status") in ("VERIFICATO", "CONFLITTO_FONTI") or e.get("value") is not None
+               for e in _all_items(doc))
+
+
 def _examined_data(doc):
     items = []
+    if isinstance(doc.get("market_total"), dict):
+        items.append(doc["market_total"])
     for s in doc.get("segments") or []:
         if not isinstance(s, dict):
             continue
@@ -257,12 +312,31 @@ def validate(doc):
     if not isinstance(segs, list):
         errors.append("segments: elenco richiesto")
         return errors
-    if not segs and not blocked:
-        errors.append("segments: elenco non vuoto richiesto (vuoto solo con esito BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI)")
+    mt = doc.get("market_total")
+    if mt is not None and not isinstance(mt, dict):
+        errors.append("market_total: oggetto oppure null")
+        mt = None
+    if not segs and not blocked and not (outcome == "PARZIALE" and mt is not None):
+        errors.append("segments: elenco non vuoto richiesto (vuoto solo con esito BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI, oppure PARZIALE con market_total presente)")
+    if outcome == "BLOCCATO_DA_DATI" and segs:
+        errors.append("outcome: BLOCCATO_DA_DATI richiede segments vuoto; con segmenti registrati (anche IPOTESI) usare PARZIALE")
+    if blocked and _has_result(doc):
+        errors.append("outcome: un esito BLOCCATO_* è incompatibile con dati VERIFICATI, con valori con fonte o con fonti in conflitto; usare PARZIALE")
     flagged = False
     not_ok = []  # elementi che impediscono COMPLETO (stato fuori da COMPLETE_OK)
     unexamined = False
     seen, crit_ids = set(), {}
+    if mt is not None:
+        st = _evidence(mt, "market_total", TOTAL_DIMENSIONS, ctx, errors)
+        if isinstance(mt.get("id"), str):
+            seen.add(mt["id"])
+        if st in FLAGGED:
+            flagged = True
+        if st not in COMPLETE_OK:
+            not_ok.append("market_total")
+        ms = [mt.get("source")] + (mt.get("sources") if isinstance(mt.get("sources"), list) else [])
+        if st == "DICHIARATO" or any(isinstance(x, dict) and x.get("examined") is False for x in ms):
+            unexamined = True
     for n, c in enumerate(crits):
         cid = c.get("id") if isinstance(c, dict) else None
         tag = cid if isinstance(cid, str) else f"criteria[{n}]"

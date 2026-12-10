@@ -3,8 +3,9 @@
 JSON validabile, dalla radice del repository, con `python3 scripts/validate_segmentation.py <file>` (vedi `example-segmentation.json`). Da affiancare in prosa:
 
 1. **Perimetro**: soggetto, mercato, geografia, periodo (`null` se non noti, mai un segnaposto), data di riferimento (la data del messaggio).
+1b. **Totale di mercato** (se citato con fonte): valore, unità, periodo della fonte, stato e fonte; mai diviso fra i segmenti né usato come dimensione di un segmento.
 2. **Esito**: `COMPLETO`, `PARZIALE`, `BLOCCATO_DA_DATI` o `BLOCCATO_DA_FONTI`, con il motivo in una riga.
-3. **Criteri**: ID `CRT-nn`, nome, tipo, osservabile, stato (`PROPOSTA`, `DA_CONFERMARE`, `DECISIONE_APPROVATA` con chi e quando).
+3. **Criteri**: ID `CRT-nn`, nome, tipo (anche `tecnico`, `uso`), osservabile, stato (`PROPOSTA`, `DA_CONFERMARE`, `DECISIONE_APPROVATA` con chi e quando).
 4. **Segmenti**: ID `SEG-nn`, nome, criteri applicati, stato e fonte (sigle del [vocabolario comune](https://github.com/aigconsulting/skills-core/blob/main/status-vocabulary.md)); un segmento ipotetico è `IPOTESI`.
 5. **Per ogni segmento**: dimensione (solo con fonte datata, unità e periodo; altrimenti `null` con `MANCANTE`), caratteristiche (profilo, comportamento, canali, disponibilità a pagare, accessibilità e attrattività come valutazioni qualitative) e bisogni, ciascuno con ID `EVD-nn`, stato e fonte.
 6. **Lacune e decisioni pendenti**: dati che le chiuderebbero, criteri da approvare, chi deve decidere.

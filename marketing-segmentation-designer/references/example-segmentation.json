@@ -8,6 +8,22 @@
   },
   "outcome": "PARZIALE",
   "outcome_reason": "Dimensione del segmento ipotetico non disponibile, fonti discordanti sulla dimensione del segmento online, criterio comportamentale non ancora approvato",
+  "market_total": {
+    "id": "EVD-90",
+    "dimension": "totale_mercato",
+    "value": 4000000,
+    "unit": "famiglie",
+    "currency": null,
+    "period": "2024",
+    "status": "DICHIARATO",
+    "source": {
+      "ref": "Annuario statistico demo (sintetico), estratto incollato dall'utente",
+      "date": "2025-11",
+      "examined": false
+    },
+    "sources": null,
+    "reason": null
+  },
   "criteria": [
     {
       "id": "CRT-01",
