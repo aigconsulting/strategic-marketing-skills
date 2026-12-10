@@ -4,7 +4,8 @@
 Controlla forma e coerenza delle evidenze; non valuta la qualità dell'analisi.
 Regole: stati del vocabolario comune, VERIFICATO solo con fonte esaminata e datata,
 DICHIARATO con riferimento alla fonte, CONFLITTO_FONTI con almeno due fonti, prezzi e quote
-solo con fonte, prezzi omogenei, dato mancante null (mai 0 né segnaposto), COMPLETO
+solo con fonte, prezzi eterogenei ammessi se separati (nessun confronto né conversione
+senza fonte datata della conversione), dato mancante null (mai 0 né segnaposto), COMPLETO
 incompatibile con perimetro ignoto, nessun punteggio di superiorità o vincitore.
 """
 import json
@@ -26,7 +27,12 @@ FORBIDDEN_KEYS = {
     "punteggio", "score", "punteggio_superiorita", "superiority_score", "ranking",
     "vincitore", "winner", "migliore", "previsione_garantita", "guaranteed_forecast",
     "previsione_certa",
+    # confronti o conversioni di prezzi senza fonte: la sola conversione ammessa e' `conversion`
+    # con `rate_source` datata
+    "comparison", "confronto", "converted", "converted_value", "convertito",
+    "normalized_value", "cheapest", "piu_conveniente",
 }
+FLAGGED = ("MANCANTE", "CONFLITTO_FONTI", "NON_VERIFICABILE")
 CMP_RE = re.compile(r"^CMP-\d{2,}$")
 EVD_RE = re.compile(r"^EVD-\d{2,}$")
 DEC_RE = re.compile(r"^DEC-\d{2,}$")
@@ -77,7 +83,7 @@ def _check_source(src, tag, as_of, errors, need_examined):
     return has_ref
 
 
-def _evidence(ev, tag, ctx, errors, prices):
+def _evidence(ev, tag, ctx, errors):
     if not isinstance(ev, dict):
         errors.append(f"{tag}: deve essere un oggetto")
         return
@@ -136,10 +142,24 @@ def _evidence(ev, tag, ctx, errors, prices):
             if dim == "quota_di_mercato" and _num(value) and value > 1:
                 errors.append(f"{tag}.value: quota tra 0 e 1")
     if dim == "prezzo" and _num(value):
-        key = tuple(ev.get(f) for f in ("unit", "currency", "period"))
         if not (_text(ev.get("unit")) and _text(ev.get("currency"))):
             errors.append(f"{tag}: un prezzo richiede unit e currency")
-        prices.append((tag, key))
+    conv = ev.get("conversion")
+    if conv is not None:
+        if dim != "prezzo" or not _num(value):
+            errors.append(f"{tag}.conversion: ammessa solo per un prezzo con valore")
+        elif not isinstance(conv, dict):
+            errors.append(f"{tag}.conversion: oggetto con value, unit, currency e rate_source")
+        else:
+            if not _num(conv.get("value")) or conv["value"] <= 0:
+                errors.append(f"{tag}.conversion.value: numero > 0")
+            if not (_text(conv.get("unit")) and _text(conv.get("currency"))):
+                errors.append(f"{tag}.conversion: unit e currency richiesti")
+            rs = conv.get("rate_source")
+            if not (isinstance(rs, dict) and _text(rs.get("ref")) and _iso(rs.get("date"))):
+                errors.append(f"{tag}.conversion.rate_source: conversione solo con fonte della conversione (ref) e data ISO")
+            elif _iso(as_of) and rs["date"] > as_of:
+                errors.append(f"{tag}.conversion.rate_source.date: successiva alla data di riferimento {as_of}")
 
 
 def validate(doc):
@@ -153,9 +173,18 @@ def validate(doc):
         errors.append("context: mancante")
         ctx = {}
     outcome = doc.get("outcome")
+    comps = doc.get("competitors")
+    blocked = outcome in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
+    # subject e category possono essere null solo se la scheda e' bloccata e senza concorrenti
+    nullable_core = blocked and isinstance(comps, list) and not comps
     for f in ("subject", "category"):
-        if not _text(ctx.get(f)):
-            errors.append(f"context.{f}: richiesto")
+        v = ctx.get(f)
+        if v is None and nullable_core:
+            continue
+        if v is None:
+            errors.append(f"context.{f}: richiesto (null solo con esito BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI e competitors vuoto)")
+        elif not _text(v):
+            errors.append(f"context.{f}: testo non vuoto richiesto (mai un segnaposto)")
     unknown_scope = False
     for f in ("geography", "segment", "period"):
         v = ctx.get(f)
@@ -173,15 +202,13 @@ def validate(doc):
     elif outcome != "COMPLETO" and not _text(doc.get("outcome_reason")):
         errors.append("outcome_reason: motivo richiesto per un esito non COMPLETO")
 
-    comps = doc.get("competitors")
-    blocked = outcome in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
     if not isinstance(comps, list):
         errors.append("competitors: elenco richiesto")
         return errors
     if not comps and not blocked:
         errors.append("competitors: elenco non vuoto richiesto (vuoto solo con esito BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI)")
 
-    seen, prices, flagged = set(), [], False
+    seen, flagged, null_type = set(), False, False
     for n, c in enumerate(comps):
         cid = c.get("id") if isinstance(c, dict) else None
         tag = cid if isinstance(cid, str) else f"competitors[{n}]"
@@ -195,8 +222,10 @@ def validate(doc):
         seen.add(cid)
         if not _text(c.get("name")):
             errors.append(f"{tag}.name: richiesto")
-        if c.get("type") not in TYPES:
-            errors.append(f"{tag}.type: uno tra {', '.join(TYPES)}")
+        if c.get("type") is None:
+            null_type = True  # tipo non indicato dall'utente: non dedotto
+        elif c.get("type") not in TYPES:
+            errors.append(f"{tag}.type: uno tra {', '.join(TYPES)} oppure null se non indicato")
         evs = c.get("evidence")
         if not isinstance(evs, list):
             errors.append(f"{tag}.evidence: elenco richiesto (anche vuoto)")
@@ -208,13 +237,30 @@ def validate(doc):
                 if eid in seen:
                     errors.append(f"{etag}: id duplicato")
                 seen.add(eid)
-            if isinstance(ev, dict) and ev.get("status") in ("MANCANTE", "CONFLITTO_FONTI", "NON_VERIFICABILE"):
+            if isinstance(ev, dict) and ev.get("status") in FLAGGED:
                 flagged = True
-            _evidence(ev, etag, ctx, errors, prices)
+            _evidence(ev, etag, ctx, errors)
+
+    # offerta dell'utente stesso (facoltativa): stesse regole delle evidenze dei concorrenti
+    own = doc.get("own_offer")
+    if own is not None:
+        if not isinstance(own, dict) or not isinstance(own.get("evidence"), list):
+            errors.append("own_offer: oggetto con elenco evidence oppure null")
+        else:
+            for m, ev in enumerate(own["evidence"]):
+                eid = ev.get("id") if isinstance(ev, dict) else None
+                etag = eid if isinstance(eid, str) else f"own_offer.evidence[{m}]"
+                if isinstance(eid, str):
+                    if eid in seen:
+                        errors.append(f"{etag}: id duplicato")
+                    seen.add(eid)
+                if isinstance(ev, dict) and ev.get("status") in FLAGGED:
+                    flagged = True
+                _evidence(ev, etag, ctx, errors)
     if flagged and outcome == "COMPLETO":
         errors.append("outcome: esito COMPLETO incompatibile con evidenze MANCANTE, CONFLITTO_FONTI o NON_VERIFICABILE")
-    if len({k for _, k in prices}) > 1:
-        errors.append("prezzi non omogenei: unità, valuta o periodo diversi non si confrontano (" + ", ".join(t for t, _ in prices) + ")")
+    if null_type and outcome == "COMPLETO":
+        errors.append("outcome: esito COMPLETO incompatibile con tipo di concorrente null (non indicato)")
 
     for key in ("gaps", "pending_decisions"):
         if not isinstance(doc.get(key), list):

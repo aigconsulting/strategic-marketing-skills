@@ -23,7 +23,11 @@
           "currency": "EUR",
           "period": "2025",
           "status": "VERIFICATO",
-          "source": {"ref": "Listino pubblico Alfa consultato (sintetico)", "date": "2026-02-10", "examined": true},
+          "source": {
+            "ref": "Listino pubblico Alfa consultato (sintetico)",
+            "date": "2026-02-10",
+            "examined": true
+          },
           "sources": null,
           "reason": null
         },
@@ -37,8 +41,16 @@
           "status": "CONFLITTO_FONTI",
           "source": null,
           "sources": [
-            {"ref": "Sito Alfa (sintetico)", "date": "2026-02-10", "examined": true},
-            {"ref": "Rapporto di settore demo (sintetico)", "date": "2025-11-01", "examined": false}
+            {
+              "ref": "Sito Alfa (sintetico)",
+              "date": "2026-02-10",
+              "examined": true
+            },
+            {
+              "ref": "Rapporto di settore demo (sintetico)",
+              "date": "2025-11-01",
+              "examined": false
+            }
           ],
           "reason": "Il sito indica solo GDO, il rapporto indica anche online"
         }
@@ -83,8 +95,36 @@
       ]
     }
   ],
-  "gaps": ["Prezzo di Marca Beta", "Canali effettivi di Marca Alfa"],
+  "own_offer": {
+    "name": "Offerta del cliente (sintetica)",
+    "evidence": [
+      {
+        "id": "EVD-05",
+        "dimension": "prezzo",
+        "value": 2.5,
+        "unit": "EUR/confezione",
+        "currency": "EUR",
+        "period": null,
+        "status": "DICHIARATO",
+        "source": {
+          "ref": "Dichiarazione dell'utente, messaggio del 2026-03-01",
+          "date": null,
+          "examined": false
+        },
+        "sources": null,
+        "reason": null
+      }
+    ]
+  },
+  "gaps": [
+    "Prezzo di Marca Beta",
+    "Canali effettivi di Marca Alfa"
+  ],
   "pending_decisions": [
-    {"id": "DEC-01", "text": "Stabilire quali fonti di canale usare per Marca Alfa", "status": "DA_CONFERMARE"}
+    {
+      "id": "DEC-01",
+      "text": "Stabilire quali fonti di canale usare per Marca Alfa",
+      "status": "DA_CONFERMARE"
+    }
   ]
 }

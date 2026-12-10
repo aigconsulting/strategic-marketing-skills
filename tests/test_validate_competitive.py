@@ -74,12 +74,97 @@ class ValidateCompetitive(unittest.TestCase):
         a = sample(); ev(a, "EVD-04")["reason"] = None
         self.bad(a, "motivo richiesto")
 
-    def test_prices_must_be_homogeneous(self):
+    def hetero(self):
         a = sample()
         a["competitors"][2]["evidence"][0].update(
             value=30.0, unit="USD/anno", currency="USD", period="2025", status="DICHIARATO",
             source={"ref": "Listino Beta", "date": "2026-02-01", "examined": False}, reason=None)
-        self.bad(a, "prezzi non omogenei")
+        return a
+
+    def test_heterogeneous_prices_allowed_if_separate(self):
+        self.assertEqual(validate(self.hetero()), [])
+
+    def test_heterogeneous_prices_no_comparison_or_conversion_fields(self):
+        for k in ("comparison", "confronto", "converted", "converted_value", "ranking", "cheapest"):
+            a = self.hetero(); a["competitors"][2]["evidence"][0][k] = "x"
+            self.bad(a, "campo non ammesso")
+            a = self.hetero(); a[k] = {"x": 1}
+            self.bad(a, "campo non ammesso")
+
+    def test_conversion_needs_dated_rate_source(self):
+        a = self.hetero()
+        conv = {"value": 28.0, "unit": "EUR/anno", "currency": "EUR",
+                "rate_source": {"ref": "BCE tasso di riferimento", "date": "2026-02-02"}}
+        a["competitors"][2]["evidence"][0]["conversion"] = conv
+        self.assertEqual(validate(a), [])
+        conv["rate_source"]["date"] = None
+        self.bad(a, "conversione solo con fonte della conversione")
+        conv["rate_source"] = None
+        self.bad(a, "conversione solo con fonte della conversione")
+        conv["rate_source"] = {"ref": "BCE", "date": "2027-01-01"}
+        self.bad(a, "successiva alla data di riferimento")
+        a = sample(); ev(a, "EVD-04")["conversion"] = conv
+        self.bad(a, "ammessa solo per un prezzo con valore")
+
+    def test_conflicting_price_has_null_value(self):
+        a = sample(); e = ev(a, "EVD-02")
+        e.update(dimension="prezzo", unit="EUR/mese", currency="EUR", period=None, value=None)
+        self.assertEqual(validate(a), [])
+        e["value"] = 0
+        self.bad(a, "deve essere > 0 oppure null")
+
+    def test_null_subject_category_only_if_blocked_and_no_competitors(self):
+        a = sample(); a["competitors"] = []
+        a["outcome"] = "BLOCCATO_DA_DATI"; a["outcome_reason"] = "Nessun dato"
+        a["context"].update(subject=None, category=None, geography=None, segment=None, period=None)
+        self.assertEqual(validate(a), [])
+        a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.assertEqual(validate(a), [])
+        a["outcome"] = "PARZIALE"
+        self.bad(a, "context.subject: richiesto")
+        self.bad(a, "context.category: richiesto")
+        a = sample(); a["context"]["subject"] = None
+        self.bad(a, "context.subject: richiesto")
+        a = sample(); a["outcome"] = "BLOCCATO_DA_DATI"; a["outcome_reason"] = "x"; a["context"]["category"] = None
+        self.bad(a, "context.category: richiesto")  # bloccata ma con concorrenti
+        a = sample(); a["competitors"] = []; a["outcome"] = "BLOCCATO_DA_DATI"; a["outcome_reason"] = "x"
+        a["context"]["subject"] = "  "
+        self.bad(a, "mai un segnaposto")
+        a["context"]["subject"] = None; a["outcome_reason"] = None
+        self.bad(a, "outcome_reason")
+
+    def test_own_offer_validated_like_evidence(self):
+        a = sample()
+        a["own_offer"] = {"name": "Offerta dell'utente", "evidence": [{
+            "id": "EVD-10", "dimension": "prezzo", "value": 2.5, "unit": "EUR/confezione", "currency": "EUR",
+            "period": None, "status": "DICHIARATO",
+            "source": {"ref": "Dichiarazione dell'utente, messaggio del 2026-03-01", "date": None, "examined": False},
+            "sources": None, "reason": None}]}
+        self.assertEqual(validate(a), [])
+        a["own_offer"]["evidence"][0]["status"] = "VERIFICATO"
+        self.bad(a, "VERIFICATO richiede fonte esaminata")
+        a["own_offer"]["evidence"][0]["status"] = "IPOTESI"
+        self.bad(a, "solo con fonte identificabile")
+        a["own_offer"]["evidence"][0].update(status="DICHIARATO", id="EVD-01")
+        self.bad(a, "id duplicato")
+        a["own_offer"] = {"evidence": "x"}
+        self.bad(a, "own_offer")
+
+    def test_competitor_type_null_if_not_stated_but_not_complete(self):
+        a = sample(); a["competitors"][0]["type"] = None
+        self.assertEqual(validate(a), [])
+        a["competitors"][0]["type"] = "rivale"
+        self.bad(a, "type")
+        a = sample(); a["competitors"][0]["type"] = None; a["outcome"] = "COMPLETO"
+        for c in a["competitors"]:
+            for e in c["evidence"]:
+                if e["status"] == "CONFLITTO_FONTI":
+                    e.update(status="IPOTESI", reason=None, sources=None)
+                elif e["status"] == "MANCANTE":
+                    e.update(status="NON_APPLICABILE", reason=None)
+        self.bad(a, "tipo di concorrente null")
+        a["competitors"][0]["type"] = "diretto"
+        self.assertEqual([e for e in validate(a) if "tipo" in e], [])
 
     def test_complete_incompatible_with_unknown_scope(self):
         a = sample(); a["outcome"] = "COMPLETO"; a["outcome_reason"] = None
