@@ -1,20 +1,46 @@
 ---
 name: marketing-positioning-strategist
-description: Definisce proposta di valore e posizionamento con evidenze e ipotesi esplicite.
+description: Costruisce una scheda di posizionamento (segmento, bisogno, beneficio, differenziatore, prova, alternative a confronto, messaggi da testare) con stato e fonte per ogni dato, ipotesi esplicite e nessuna affermazione non dimostrata.
 ---
 # Definisce proposta di valore e posizionamento
 
 ## Scopo
-Analisi di mercato, segmentazione, posizionamento e piano commerciale. Supporto preliminare indipendente dal bando.
+Produrre una scheda di lavoro di posizionamento, tracciabile e preliminare, indipendente dal bando: la catena segmento, bisogno, beneficio, differenziatore e prova, le alternative del cliente, più opzioni di posizionamento a confronto con i loro compromessi, i messaggi da testare e i controlli di coerenza con prodotto, prezzo, canali e vincoli. Non è una valutazione, una garanzia di risultati né una consulenza legale o finanziaria; non sceglie né raccomanda un'opzione e non attesta conformità normativa.
 
 ## Input
-Obiettivi, perimetro, dati, fonti datate, vincoli e criteri approvati. Distinguere dati mancanti da zero.
+Soggetto (offerta o attività), mercato, geografia, periodo (se noti), data del messaggio, segmenti e bisogni (anche da una scheda di segmentazione), alternative del cliente, affermazioni con le relative prove (documenti datati, test, certificazioni), prezzo e canali, vincoli noti. Distinguere dato mancante da zero. Stati ammessi, dal [vocabolario comune](https://github.com/aigconsulting/skills-core/blob/main/status-vocabulary.md): `VERIFICATO`, `DICHIARATO`, `DA_CONFERMARE`, `NON_VERIFICABILE`, `CONFLITTO_FONTI`, `IPOTESI`, `PROPOSTA`, `DECISIONE_APPROVATA`, `MANCANTE`, `NON_APPLICABILE`. Esiti: `COMPLETO`, `PARZIALE`, `BLOCCATO_DA_DATI`, `BLOCCATO_DA_FONTI`.
 
 ## Procedura
-Collegare segmento, bisogno, beneficio, differenziatore e prova. Confrontare alternative di posizionamento e messaggi da testare; evitare affermazioni non dimostrate. Verificare coerenza con prodotto, prezzo, canali e vincoli normativi pertinenti senza attestare conformità.
+1. **Perimetro.** Fissare soggetto, mercato, geografia, periodo e data di riferimento. Ciò che l'utente non ha fornito resta `null`, mai un segnaposto di testo («n.d.», «non indicato», «da definire», «-», «TBD», «ignoto», «unknown») né 0; il rifiuto dei segnaposto vale per il valore intero del campo, non per una descrizione breve legittima. `as_of` è la data del messaggio dell'utente. Geografia o periodo `null` = perimetro ignoto. Soggetto e mercato `null` solo se l'esito non è `COMPLETO` e nessun dato è `VERIFICATO` o tratto da documento esaminato.
+2. **Fonti.** Ogni fonte ha `ref`, `type` (`dichiarazione_utente` oppure `documento`), `date` (`YYYY-MM-DD`, `YYYY-MM` o `null`; per una dichiarazione è la data del messaggio) ed `examined`. Un documento «ricevuto», «letto» o citato dall'utente non è esaminato dalla skill: `VERIFICATO` richiede `type` `documento`, `examined` `true` e data; una dichiarazione in chat è `DICHIARATO` con riferimento (messaggio e data), mai `VERIFICATO`. Un documento citato ma non fornito resta `examined` `false`.
+3. **Segmenti, bisogni e alternative.** Elencare in `segments` (`SEG-nn`) solo i segmenti dati dall'utente; non crearne di nuovi. Ogni bisogno (`needs`, `NEC-nn`) appartiene a un segmento esistente. Le alternative del cliente (`alternatives`, `ALT-nn`) hanno `kind` `concorrente_diretto`, `sostituto`, `status_quo` o `soluzione_interna`: il differenziatore si definisce sempre rispetto ad alternative dichiarate. Senza fonte, un elemento formulato dall'agente o dall'utente è `IPOTESI`.
+4. **Affermazioni e prove.** Ogni affermazione (`claims`, `CLM-nn`) collega `segment_id`, `need_id`, `benefit`, `differentiator` (`null` se non c'è), `alternative_ids` e `proof`. La prova (`EVD-nn`) ha `kind` (`dato_misurato`, `test`, `testimonianza`, `certificazione`, `documento`, `nessuna`), `description`, stato e fonte. Un'affermazione `VERIFICATO` richiede prova `VERIFICATO`; `DICHIARATO` o `DECISIONE_APPROVATA` richiedono prova `VERIFICATO` o `DICHIARATO`; senza prova l'affermazione è `IPOTESI` o `PROPOSTA`, cioè un messaggio da testare. Parole assolute o comparative («unico», «migliore», «leader», «sempre», «il più…») sono ammesse solo in un messaggio da testare o con prova `VERIFICATO`. Non inventare prove, premi, certificazioni o risultati.
+5. **Opzioni a confronto.** Confrontare almeno due opzioni di posizionamento (`positioning_options`, `POS-nn`): `statement`, `segment_id`, `claim_ids`, `tradeoffs` (almeno un compromesso per opzione), `constraint_ids`, `message_tests` e stato (`PROPOSTA`, `IPOTESI`, `DA_CONFERMARE`, `DECISIONE_APPROVATA`, `NON_APPLICABILE`). La skill non raccomanda, non classifica e non sceglie: la scelta è dell'utente e si registra come `DECISIONE_APPROVATA` con `approved_by` e `approved_on`; un'opzione scartata dall'utente è `NON_APPLICABILE` con motivo. Ogni messaggio da testare (`TST-nn`) ha ipotesi, metodo e metrica (`null` se non noti); una soglia numerica (`threshold`, con `unit`) solo se indicata dall'utente (`DICHIARATO` con riferimento o `DECISIONE_APPROVATA`).
+6. **Vincoli e coerenza.** In `constraints` (`VIN-nn`) registrare i vincoli pertinenti come testo con `source_category`, la categoria di fonte ufficiale da consultare (testi di legge, autorità di settore, enti di normazione), mai norme, articoli o date inventati. `VERIFICATO` significa che il vincolo risulta da un documento esaminato, non che l'offerta sia conforme: nessuna attestazione di conformità. In `coherence` (`COE-nn`) controllare l'area `prodotto`, `prezzo`, `canali` o `vincoli` con `related_ids` esistenti; dato non fornito: `MANCANTE` con motivo.
+7. **Lacune e decisioni.** Elencare in `gaps` i dati non disponibili e in `pending_decisions` (`DEC-nn`, `text`, `status`) cosa deve decidere o fornire l'utente.
+8. **Esito.** Scegliere uno solo:
+   - `BLOCCATO_DA_DATI`: nessun elemento registrabile per mancanza di dati (nessun segmento, bisogno, affermazione o alternativa fornito). Le liste sono vuote (il validatore lo impone); ciò che serve va in `gaps`.
+   - `BLOCCATO_DA_FONTI`: l'utente cita un documento o una fonte necessaria che non fornisce o non è esaminabile, e nessun dato è `VERIFICATO` né in `CONFLITTO_FONTI` (il validatore rifiuta `BLOCCATO_*` con dati `VERIFICATO` o conflitti). Si registrano comunque gli elementi nominati. Il solo fatto che gli elementi siano `IPOTESI` non basta: senza un documento citato e mancante è `PARZIALE` (scelta non controllata dal validatore).
+   - `PARZIALE`: almeno un risultato registrato (dato `VERIFICATO` o `DICHIARATO`, `IPOTESI` esplicita, conflitto fra fonti) con lacune dichiarate.
+   - `COMPLETO`: solo se il validatore lo consente: soggetto, mercato, geografia e periodo non `null`; almeno un segmento, un bisogno, un'alternativa e un'affermazione; ogni affermazione con prova `VERIFICATO`; almeno due opzioni, una `DECISIONE_APPROVATA` e le altre `NON_APPLICABILE`; controlli di coerenza su prodotto, prezzo e canali; ogni dato essenziale in stato `VERIFICATO`, `DICHIARATO`, `NON_APPLICABILE` o `DECISIONE_APPROVATA` (quindi nessun `MANCANTE`, `DA_CONFERMARE`, `CONFLITTO_FONTI`, `NON_VERIFICABILE`, `IPOTESI`, `PROPOSTA`); nessun documento citato e non esaminato; tutte le altre regole rispettate.
+   Ogni esito non `COMPLETO` richiede `outcome_reason`.
+9. **Validare.** Dalla radice del repository: `python3 scripts/validate_positioning.py <scheda.json>` (per l'esempio: `python3 scripts/validate_positioning.py marketing-positioning-strategist/references/example-positioning.json`). Riportare l'esito e il motivo.
+
+## Chiavi JSON essenziali
+- `context`: `subject`, `market`, `geography`, `period` (testo o `null`), `as_of` (data ISO obbligatoria). `outcome`, `outcome_reason`, `gaps`, `pending_decisions` (elenchi, anche vuoti; ogni decisione ha `id` `DEC-nn`, `text`, `status`).
+- `segments`, `alternatives`, `needs`, `constraints`, `coherence`: elenchi (anche vuoti) di voci con `id`, `status`, `source` (`ref`, `type`, `date`, `examined`) oppure `sources` (per `CONFLITTO_FONTI`), `reason` (obbligatorio per `MANCANTE`, `NON_VERIFICABILE`, `NON_APPLICABILE`, `CONFLITTO_FONTI`), più i campi specifici: `name`, `kind`; `segment_id`, `text`; `source_category`; `area`, `related_ids`.
+- `claims`: `id` `CLM-nn`, `segment_id`, `need_id`, `benefit`, `differentiator`, `alternative_ids`, `proof` (oggetto o `null`), `status`, `reason`.
+- `positioning_options`: `id` `POS-nn`, `statement`, `segment_id`, `claim_ids`, `tradeoffs`, `constraint_ids`, `message_tests`, `status`, `approved_by`, `approved_on`.
+- Non ammessi in nessun punto: punteggi, classifiche, opzione «raccomandata» o «preferita», previsioni o ricavi garantiti, attestazioni di conformità; il validatore rifiuta anche parole di garanzia, raccomandazione o conformità nei campi di output.
 
 ## Output
-Scheda con ID, evidenze, fonte, stato, ipotesi, lacune e decisioni pendenti. Consultare [contratto comune](../references/marketing-contract.md).
+Scheda come in [positioning-template.md](references/positioning-template.md), con esempio sintetico in [example-positioning.json](references/example-positioning.json). Contratto comune: [marketing-contract.md](../references/marketing-contract.md). Casi di prova: [test-cases.md](references/test-cases.md).
 
 ## Guardrail
-Non inventare dati, obblighi, risultati, costi o fonti. Nessuna decisione, transazione o azione esterna automatica. Distinguere analisi preliminare, proposte e verifiche effettive.
+- Non inventare dati, prove, premi, certificazioni, norme, percentuali, risultati, costi o fonti. Per i requisiti ufficiali indicare la categoria di fonte da consultare, non numeri o articoli.
+- Nessun parere, valutazione, garanzia di risultato né consulenza legale o finanziaria; nessuna opzione «migliore» né raccomandata; nessuna attestazione di conformità. Alle richieste di scelta, garanzia o parere si risponde rifiutando e offrendo la scheda con opzioni, compromessi, ipotesi e limiti.
+- Nessuna decisione, transazione o azione esterna automatica.
+- Distinguere analisi preliminare, proposte e verifiche effettive.
+
+## Stato di maturità
+Pilota. I 10 casi di [test-cases.md](references/test-cases.md) non sono ancora stati eseguiti con un agente isolato. Il validatore controlla forma e coerenza di stati, fonti, prove e riferimenti, non la qualità del posizionamento né la verità delle affermazioni.
