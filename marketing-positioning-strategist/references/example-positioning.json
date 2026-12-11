@@ -1,0 +1,235 @@
+{
+  "context": {
+    "subject": "Conserve vegetali di qualità (dato sintetico)",
+    "market": "conserve vegetali confezionate",
+    "geography": "Italia",
+    "period": null,
+    "as_of": "2026-03-01"
+  },
+  "outcome": "PARZIALE",
+  "outcome_reason": "Periodo non indicato dall'utente; una sola affermazione ha una prova verificata, le altre sono ipotesi o dichiarazioni; prezzo e canali da confermare; nessuna opzione approvata",
+  "segments": [
+    {
+      "id": "SEG-01",
+      "name": "Famiglie che acquistano in GDO",
+      "status": "DICHIARATO",
+      "source": {"ref": "Scheda di segmentazione dell'utente, messaggio del 2026-03-01", "type": "dichiarazione_utente", "date": "2026-03-01", "examined": false},
+      "sources": null,
+      "reason": null
+    },
+    {
+      "id": "SEG-02",
+      "name": "Ristoranti che cercano ingredienti pronti",
+      "status": "IPOTESI",
+      "source": null,
+      "sources": null,
+      "reason": null
+    }
+  ],
+  "needs": [
+    {
+      "id": "NEC-01",
+      "segment_id": "SEG-01",
+      "text": "Ridurre il tempo di preparazione dei pasti infrasettimanali",
+      "status": "DICHIARATO",
+      "source": {"ref": "Messaggio dell'utente del 2026-03-01", "type": "dichiarazione_utente", "date": "2026-03-01", "examined": false},
+      "sources": null,
+      "reason": null
+    },
+    {
+      "id": "NEC-02",
+      "segment_id": "SEG-02",
+      "text": "Ingredienti con qualità costante tra le forniture",
+      "status": "IPOTESI",
+      "source": null,
+      "sources": null,
+      "reason": null
+    }
+  ],
+  "alternatives": [
+    {
+      "id": "ALT-01",
+      "name": "Conserve di marca industriale a scaffale",
+      "kind": "concorrente_diretto",
+      "status": "DICHIARATO",
+      "source": {"ref": "Messaggio dell'utente del 2026-03-01", "type": "dichiarazione_utente", "date": "2026-03-01", "examined": false},
+      "sources": null,
+      "reason": null
+    },
+    {
+      "id": "ALT-02",
+      "name": "Verdure fresche o surgelate",
+      "kind": "sostituto",
+      "status": "IPOTESI",
+      "source": null,
+      "sources": null,
+      "reason": null
+    },
+    {
+      "id": "ALT-03",
+      "name": "Preparazione domestica dei sughi e delle verdure",
+      "kind": "status_quo",
+      "status": "IPOTESI",
+      "source": null,
+      "sources": null,
+      "reason": null
+    }
+  ],
+  "claims": [
+    {
+      "id": "CLM-01",
+      "segment_id": "SEG-01",
+      "need_id": "NEC-01",
+      "benefit": "Il prodotto è pronto all'uso senza ulteriore cottura",
+      "differentiator": null,
+      "alternative_ids": [],
+      "proof": {
+        "id": "EVD-01",
+        "kind": "documento",
+        "description": "Scheda tecnica del prodotto con modalità d'uso",
+        "status": "VERIFICATO",
+        "source": {"ref": "Scheda tecnica demo (sintetica)", "type": "documento", "date": "2026-01-20", "examined": true},
+        "sources": null,
+        "reason": null
+      },
+      "status": "VERIFICATO",
+      "reason": null
+    },
+    {
+      "id": "CLM-02",
+      "segment_id": "SEG-01",
+      "need_id": "NEC-01",
+      "benefit": "Qualità percepita superiore alle conserve di marca industriale",
+      "differentiator": "Ricetta con meno ingredienti rispetto alle conserve di marca industriale",
+      "alternative_ids": ["ALT-01"],
+      "proof": null,
+      "status": "IPOTESI",
+      "reason": null
+    },
+    {
+      "id": "CLM-03",
+      "segment_id": "SEG-01",
+      "need_id": "NEC-01",
+      "benefit": "Filiera di approvvigionamento tracciabile",
+      "differentiator": "Tracciabilità del lotto fino all'azienda agricola, assente nella verdura fresca venduta sfusa",
+      "alternative_ids": ["ALT-02"],
+      "proof": {
+        "id": "EVD-02",
+        "kind": "documento",
+        "description": "Procedura di tracciabilità descritta dall'utente, documento non fornito",
+        "status": "DICHIARATO",
+        "source": {"ref": "Messaggio dell'utente del 2026-03-01; procedura interna citata ma non allegata", "type": "documento", "date": null, "examined": false},
+        "sources": null,
+        "reason": null
+      },
+      "status": "DICHIARATO",
+      "reason": null
+    },
+    {
+      "id": "CLM-04",
+      "segment_id": "SEG-02",
+      "need_id": "NEC-02",
+      "benefit": "Qualità costante tra una fornitura e l'altra",
+      "differentiator": null,
+      "alternative_ids": [],
+      "proof": null,
+      "status": "PROPOSTA",
+      "reason": null
+    }
+  ],
+  "positioning_options": [
+    {
+      "id": "POS-01",
+      "statement": "Per le famiglie che cucinano in fretta, conserve pronte con filiera tracciabile",
+      "segment_id": "SEG-01",
+      "claim_ids": ["CLM-01", "CLM-03"],
+      "tradeoffs": [
+        "Punta su un beneficio già descritto nella scheda tecnica; la tracciabilità non è ancora dimostrata da un documento esaminato",
+        "Parla a un solo segmento e lascia fuori la ristorazione"
+      ],
+      "constraint_ids": ["VIN-01"],
+      "message_tests": [
+        {
+          "id": "TST-01",
+          "claim_id": "CLM-03",
+          "hypothesis": "Il messaggio sulla tracciabilità è compreso dalle famiglie del segmento",
+          "method": "Test di messaggio su un campione concordato con l'utente",
+          "metric": "Quota di rispondenti che riporta correttamente il beneficio",
+          "threshold": null,
+          "unit": null,
+          "status": "PROPOSTA",
+          "source": null,
+          "sources": null,
+          "reason": null
+        }
+      ],
+      "status": "PROPOSTA"
+    },
+    {
+      "id": "POS-02",
+      "statement": "Per i ristoranti, ingredienti pronti a qualità costante",
+      "segment_id": "SEG-02",
+      "claim_ids": ["CLM-04"],
+      "tradeoffs": [
+        "Il segmento è un'ipotesi senza dati; nessuna prova disponibile",
+        "Richiede canali diversi da quelli della GDO"
+      ],
+      "constraint_ids": [],
+      "message_tests": [],
+      "status": "IPOTESI"
+    }
+  ],
+  "constraints": [
+    {
+      "id": "VIN-01",
+      "text": "Possibili requisiti sulle indicazioni di etichetta e sulle comunicazioni commerciali relative alla tracciabilità",
+      "source_category": "Disciplina dell'etichettatura alimentare e delle pratiche commerciali: testi ufficiali e autorità di settore da consultare",
+      "status": "DA_CONFERMARE",
+      "source": null,
+      "sources": null,
+      "reason": "Requisiti pertinenti non ancora individuati su fonte ufficiale; nessuna conformità attestata"
+    }
+  ],
+  "coherence": [
+    {
+      "id": "COE-01",
+      "area": "prodotto",
+      "text": "Il beneficio pronto all'uso corrisponde alla modalità d'uso della scheda tecnica",
+      "related_ids": ["CLM-01"],
+      "status": "DICHIARATO",
+      "source": {"ref": "Messaggio dell'utente del 2026-03-01", "type": "dichiarazione_utente", "date": "2026-03-01", "examined": false},
+      "sources": null,
+      "reason": null
+    },
+    {
+      "id": "COE-02",
+      "area": "prezzo",
+      "text": "Coerenza fra posizionamento e prezzo di vendita",
+      "related_ids": ["POS-01"],
+      "status": "MANCANTE",
+      "source": null,
+      "sources": null,
+      "reason": "L'utente non ha indicato il prezzo di vendita"
+    },
+    {
+      "id": "COE-03",
+      "area": "canali",
+      "text": "Coerenza fra posizionamento e canali di vendita previsti",
+      "related_ids": ["POS-01", "SEG-01"],
+      "status": "DA_CONFERMARE",
+      "source": null,
+      "sources": null,
+      "reason": "Canali citati dall'utente solo in modo generico"
+    }
+  ],
+  "gaps": [
+    "Periodo di riferimento dell'analisi",
+    "Prezzo di vendita",
+    "Documento di tracciabilità citato dall'utente e non fornito",
+    "Requisiti ufficiali pertinenti alle comunicazioni commerciali"
+  ],
+  "pending_decisions": [
+    {"id": "DEC-01", "text": "L'utente decide se approvare una delle due opzioni di posizionamento", "status": "DA_CONFERMARE"},
+    {"id": "DEC-02", "text": "L'utente fornisce il documento di tracciabilità per l'esame", "status": "DA_CONFERMARE"}
+  ]
+}
