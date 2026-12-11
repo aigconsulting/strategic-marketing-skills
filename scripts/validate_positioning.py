@@ -50,7 +50,7 @@ DESC_NUM_RE = re.compile(
     re.IGNORECASE,
 )
 DESCRIPTIVE_KEYS = {"definition", "note", "notes", "description", "numerator", "denominator", "basis"}
-EXEMPT_TEXT_KEYS = {"outcome_reason", "reason", "ref", "approved_by", "name"}
+EXEMPT_TEXT_KEYS = {"outcome_reason", "reason", "ref", "approved_by"}
 EXEMPT_PATH_PREFIXES = ("$.gaps", "$.pending_decisions")
 
 

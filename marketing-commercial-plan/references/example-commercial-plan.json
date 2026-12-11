@@ -1,0 +1,384 @@
+{
+  "context": {
+    "subject": "Conserve vegetali di qualità (dato sintetico)",
+    "market": "conserve vegetali confezionate",
+    "geography": "Italia",
+    "period": {
+      "start": "2027-01",
+      "end": "2027-12"
+    },
+    "currency": "EUR",
+    "as_of": "2026-03-01"
+  },
+  "outcome": "PARZIALE",
+  "outcome_reason": "Obiettivi e ingressi del modello sono dichiarati o ipotizzati dall'utente; budget del canale online e definizioni di CAC non indicati; attività solo proposte; nessuna approvazione",
+  "objectives": [
+    {
+      "source": {
+        "ref": "Messaggio dell'utente del 2026-03-01",
+        "type": "dichiarazione_utente",
+        "date": "2026-03-01",
+        "examined": false
+      },
+      "sources": null,
+      "reason": null,
+      "id": "OBJ-01",
+      "name": "Nuovi clienti nell'anno",
+      "metric": "Clienti acquisiti nel periodo",
+      "target_value": 5000,
+      "unit": "persone",
+      "period": {
+        "start": "2027-01",
+        "end": "2027-12"
+      },
+      "status": "DICHIARATO"
+    },
+    {
+      "source": null,
+      "sources": null,
+      "reason": "L'utente non ha indicato un obiettivo per il canale online",
+      "id": "OBJ-02",
+      "name": "Obiettivo del canale online",
+      "metric": null,
+      "target_value": null,
+      "unit": null,
+      "period": null,
+      "status": "DA_CONFERMARE"
+    }
+  ],
+  "channels": [
+    {
+      "source": {
+        "ref": "Messaggio dell'utente del 2026-03-01",
+        "type": "dichiarazione_utente",
+        "date": "2026-03-01",
+        "examined": false
+      },
+      "sources": null,
+      "reason": null,
+      "id": "CHN-01",
+      "name": "Grande distribuzione",
+      "status": "DICHIARATO"
+    },
+    {
+      "source": null,
+      "sources": null,
+      "reason": null,
+      "id": "CHN-02",
+      "name": "Vendita diretta online",
+      "status": "IPOTESI"
+    }
+  ],
+  "budget_total": {
+    "source": {
+      "ref": "Messaggio dell'utente del 2026-03-01",
+      "type": "dichiarazione_utente",
+      "date": "2026-03-01",
+      "examined": false
+    },
+    "sources": null,
+    "reason": null,
+    "id": "BUD-90",
+    "name": "Budget complessivo",
+    "amount": 120000,
+    "currency": "EUR",
+    "period": {
+      "start": "2027-01",
+      "end": "2027-12"
+    },
+    "status": "DICHIARATO"
+  },
+  "budget_items": [
+    {
+      "source": {
+        "ref": "Messaggio dell'utente del 2026-03-01",
+        "type": "dichiarazione_utente",
+        "date": "2026-03-01",
+        "examined": false
+      },
+      "sources": null,
+      "reason": null,
+      "id": "BUD-01",
+      "name": "Promozione in GDO",
+      "amount": 70000,
+      "currency": "EUR",
+      "period": {
+        "start": "2027-03",
+        "end": "2027-06"
+      },
+      "channel_id": "CHN-01",
+      "status": "DICHIARATO"
+    },
+    {
+      "source": null,
+      "sources": null,
+      "reason": "L'utente non ha indicato l'importo",
+      "id": "BUD-02",
+      "name": "Canale online",
+      "amount": null,
+      "currency": null,
+      "period": null,
+      "channel_id": "CHN-02",
+      "status": "MANCANTE"
+    }
+  ],
+  "assumptions": [
+    {
+      "source": null,
+      "sources": null,
+      "reason": null,
+      "id": "IPO-01",
+      "text": "Il volume di vendita del 2027 è quello ipotizzato dall'utente, non osservato",
+      "status": "IPOTESI"
+    },
+    {
+      "source": null,
+      "sources": null,
+      "reason": null,
+      "id": "IPO-02",
+      "text": "Il prezzo di vendita resta invariato nell'anno",
+      "status": "IPOTESI"
+    }
+  ],
+  "inputs": [
+    {
+      "source": {
+        "ref": "Messaggio dell'utente del 2026-03-01",
+        "type": "dichiarazione_utente",
+        "date": "2026-03-01",
+        "examined": false
+      },
+      "sources": null,
+      "reason": null,
+      "id": "MTR-01",
+      "kind": "volume",
+      "name": "Contatti raggiunti",
+      "value": 100000,
+      "unit": "persone",
+      "currency": null,
+      "period": {
+        "start": "2027-01",
+        "end": "2027-12"
+      },
+      "status": "IPOTESI"
+    },
+    {
+      "source": {
+        "ref": "Messaggio dell'utente del 2026-03-01",
+        "type": "dichiarazione_utente",
+        "date": "2026-03-01",
+        "examined": false
+      },
+      "sources": null,
+      "reason": null,
+      "id": "MTR-02",
+      "kind": "volume",
+      "name": "Clienti acquisiti",
+      "value": 5000,
+      "unit": "persone",
+      "currency": null,
+      "period": {
+        "start": "2027-01",
+        "end": "2027-12"
+      },
+      "status": "IPOTESI"
+    },
+    {
+      "source": {
+        "ref": "Messaggio dell'utente del 2026-03-01",
+        "type": "dichiarazione_utente",
+        "date": "2026-03-01",
+        "examined": false
+      },
+      "sources": null,
+      "reason": null,
+      "id": "MTR-03",
+      "kind": "conversione",
+      "name": "Da contatto a cliente",
+      "value": 0.05,
+      "unit": "rapporto",
+      "currency": null,
+      "period": {
+        "start": "2027-01",
+        "end": "2027-12"
+      },
+      "status": "IPOTESI"
+    },
+    {
+      "source": {
+        "ref": "Messaggio dell'utente del 2026-03-01",
+        "type": "dichiarazione_utente",
+        "date": "2026-03-01",
+        "examined": false
+      },
+      "sources": null,
+      "reason": null,
+      "id": "MTR-04",
+      "kind": "volume",
+      "name": "Confezioni vendute",
+      "value": 40000,
+      "unit": "confezioni",
+      "currency": null,
+      "period": {
+        "start": "2027-01",
+        "end": "2027-12"
+      },
+      "status": "IPOTESI"
+    },
+    {
+      "source": {
+        "ref": "Messaggio dell'utente del 2026-03-01",
+        "type": "dichiarazione_utente",
+        "date": "2026-03-01",
+        "examined": false
+      },
+      "sources": null,
+      "reason": null,
+      "id": "MTR-05",
+      "kind": "prezzo",
+      "name": "Prezzo medio a confezione",
+      "value": 2.5,
+      "unit": "confezioni",
+      "currency": "EUR",
+      "period": null,
+      "status": "IPOTESI"
+    },
+    {
+      "source": null,
+      "sources": null,
+      "reason": "L'utente non ha indicato il costo",
+      "id": "MTR-06",
+      "kind": "costo",
+      "name": "Costo unitario di produzione",
+      "value": null,
+      "unit": null,
+      "currency": null,
+      "period": null,
+      "status": "MANCANTE"
+    }
+  ],
+  "funnel": [
+    {
+      "id": "FNL-01",
+      "name": "Contatti",
+      "order": 1,
+      "channel_id": "CHN-01",
+      "volume_id": "MTR-01",
+      "conversion_id": null
+    },
+    {
+      "id": "FNL-02",
+      "name": "Clienti",
+      "order": 2,
+      "channel_id": "CHN-01",
+      "volume_id": "MTR-02",
+      "conversion_id": "MTR-03"
+    }
+  ],
+  "revenue_model": {
+    "id": "RIC-01",
+    "name": "Scenario di ricavi da ipotesi dell'utente",
+    "volume_id": "MTR-04",
+    "conversion_id": null,
+    "price_id": "MTR-05",
+    "assumption_ids": [
+      "IPO-01",
+      "IPO-02"
+    ],
+    "result": 100000,
+    "currency": "EUR",
+    "status": "IPOTESI",
+    "reason": null
+  },
+  "activities": [
+    {
+      "source": null,
+      "sources": null,
+      "reason": null,
+      "id": "ACT-01",
+      "name": "Promozione in punti vendita GDO",
+      "channel_id": "CHN-01",
+      "objective_ids": [
+        "OBJ-01"
+      ],
+      "budget_item_id": "BUD-01",
+      "period": {
+        "start": "2027-03",
+        "end": "2027-06"
+      },
+      "owner": null,
+      "status": "PROPOSTA"
+    }
+  ],
+  "kpis": [
+    {
+      "source": null,
+      "sources": null,
+      "reason": null,
+      "id": "KPI-01",
+      "name": "Costo di acquisizione cliente",
+      "kind": "CAC",
+      "definition": "Costi di acquisizione attribuibili diviso nuovi clienti della stessa coorte e finestra",
+      "numerator_value": null,
+      "denominator_value": null,
+      "value": null,
+      "unit": null,
+      "currency": null,
+      "window_days": null,
+      "cohort": null,
+      "attribution_model": null,
+      "causal_claim": false,
+      "horizon_months": null,
+      "margin_basis": null,
+      "retention_assumption_id": null,
+      "objective_id": "OBJ-01",
+      "status": "PROPOSTA"
+    },
+    {
+      "source": {
+        "ref": "Messaggio dell'utente del 2026-03-01",
+        "type": "dichiarazione_utente",
+        "date": "2026-03-01",
+        "examined": false
+      },
+      "sources": null,
+      "reason": null,
+      "id": "KPI-02",
+      "name": "Conversione da contatto a cliente",
+      "kind": "CONVERSIONE",
+      "definition": "Clienti acquisiti diviso contatti raggiunti nello stesso periodo",
+      "numerator_value": 5000,
+      "denominator_value": 100000,
+      "value": 0.05,
+      "unit": "rapporto",
+      "currency": null,
+      "window_days": null,
+      "cohort": null,
+      "attribution_model": null,
+      "causal_claim": false,
+      "horizon_months": null,
+      "margin_basis": null,
+      "retention_assumption_id": null,
+      "objective_id": "OBJ-01",
+      "status": "IPOTESI"
+    }
+  ],
+  "gaps": [
+    "Importo e obiettivo del canale online",
+    "Costo unitario di produzione",
+    "Finestra, coorte e modello di attribuzione per il CAC",
+    "Approvazione delle attività"
+  ],
+  "pending_decisions": [
+    {
+      "id": "DEC-01",
+      "text": "L'utente approva o modifica le attività proposte",
+      "status": "DA_CONFERMARE"
+    },
+    {
+      "id": "DEC-02",
+      "text": "L'utente indica finestra e coorte del CAC",
+      "status": "DA_CONFERMARE"
+    }
+  ]
+}

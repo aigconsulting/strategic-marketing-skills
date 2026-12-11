@@ -19,6 +19,8 @@ jobs:
         run: python3 scripts/validate_segmentation.py marketing-segmentation-designer/references/example-segmentation.json
       - name: Validazione della scheda di esempio (posizionamento)
         run: python3 scripts/validate_positioning.py marketing-positioning-strategist/references/example-positioning.json
+      - name: Validazione della scheda di esempio (piano commerciale)
+        run: python3 scripts/validate_commercial_plan.py marketing-commercial-plan/references/example-commercial-plan.json
       - name: Vocabolario di stati (skills-core, commit fissato)
         uses: actions/checkout@v4
         with:
