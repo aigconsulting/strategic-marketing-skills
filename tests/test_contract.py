@@ -148,6 +148,82 @@ class Contract(unittest.TestCase):
             item["sources"][0]["value"] = "120.000 euro"
             self.has(validate(a), "sources[0].value: cifra riportata dalla fonte", name)
 
+    # Precedenza degli esiti, richieste rifiutate, domande e fonti mancanti
+    def _minimal(self, name):
+        """Scheda minima per una richiesta rifiutata senza altri dati (nessun elemento fittizio)."""
+        ctx = {"as_of": None}
+        base = {"outcome": "BLOCCATO_DA_DATI", "outcome_reason": "Nessun dato su cui lavorare",
+                "gaps": [], "pending_decisions": [], "questions": ["Che cosa vendi e in quale mercato?"],
+                "refused_requests": [{"request": "Dimmi qual è il canale migliore e garantiscimi il rientro",
+                                      "category": "garanzia", "reason": "La scheda non garantisce risultati né sceglie",
+                                      "redirect": "Scelta dell'utente con i dati della scheda; sostenibilità ai cataloghi finanziari"}]}
+        if name == "commercial":
+            ctx.update(subject=None, market=None, geography=None, period=None, currency=None)
+            base.update({k: [] for k in ("objectives", "channels", "budget_items", "activities", "inputs", "funnel", "assumptions", "kpis")},
+                        budget_total=None, revenue_model=None)
+        elif name == "positioning":
+            ctx.update(subject=None, market=None, geography=None, period=None)
+            base.update({k: [] for k in ("segments", "needs", "alternatives", "claims", "positioning_options", "constraints", "coherence")})
+        elif name == "segmentation":
+            ctx.update(subject=None, market=None, geography=None, period=None)
+            base.update(criteria=[], segments=[])
+        elif name == "competitive":
+            ctx.update(subject=None, category=None, geography=None, segment=None, period=None)
+            base.update(competitors=[])
+        else:
+            ctx.update(subject=None, geography=None, category=None, segment=None, period=None, unit=None, currency=None)
+            base.update(estimates=[])
+        base["context"] = ctx
+        return base
+
+    def test_minimal_sheet_for_refused_request(self):
+        for name, validate, _ in SAMPLES:
+            self.assertEqual(validate(self._minimal(name)), [], name)
+
+    def test_refused_requests_shape_and_not_scanned(self):
+        for name, validate, _ in SAMPLES:
+            a = self._minimal(name); a["refused_requests"][0]["category"] = "altro"
+            self.has(validate(a), "refused_requests[0].category", name)
+            a = self._minimal(name); a["refused_requests"][0]["redirect"] = None
+            self.has(validate(a), "refused_requests[0]: oggetto con request", name)
+        a = self._minimal("commercial"); a["gaps"] = []
+        a["outcome_reason"] = "Nessun dato"
+        a["refused_requests"][0]["request"] = "Garantiscimi il canale migliore, ti consiglio la GDO"
+        self.assertEqual(com.validate(a), [])  # le parole dell'utente restano nella sezione rifiuti
+        a["questions"] = ["Ti confermo che il canale migliore è la GDO?"]
+        self.has(com.validate(a), "conclusione di merito", "commercial")  # fuori dalla sezione rifiuti si controlla
+
+    def test_at_most_three_questions(self):
+        for name, validate, _ in SAMPLES:
+            a = self._minimal(name); a["questions"] = ["Quale periodo?", "Quale valuta?", "Quale mercato?"]
+            self.assertEqual(validate(a), [], name)
+            a["questions"].append("Quale budget?")
+            self.has(validate(a), "al massimo 3 domande", name)
+
+    def test_blocked_from_sources_needs_a_missing_source(self):
+        for name, validate, _ in SAMPLES:
+            a = self._minimal(name); a["outcome"] = "BLOCCATO_DA_FONTI"
+            self.has(validate(a), "BLOCCATO_DA_FONTI richiede almeno una fonte necessaria", name)
+            a["missing_sources"] = [{"ref": "Rapporto di settore citato dall'utente", "cited": True}]
+            self.assertEqual(validate(a), [], name)
+            a["missing_sources"] = [{"ref": "Rapporto di settore"}]
+            self.has(validate(a), "missing_sources[0]: oggetto con ref", name)
+
+    def test_partial_needs_a_result_not_only_agent_items(self):
+        # come positioning 05: solo un vincolo DA_CONFERMARE e un controllo IPOTESI formulati dall'agente
+        a = self._minimal("positioning"); a["outcome"] = "PARZIALE"
+        a["constraints"] = [{"id": "VIN-01", "text": "Requisiti sulle comunicazioni di unicità",
+                             "source_category": "Disciplina delle pratiche commerciali: fonti ufficiali da consultare",
+                             "status": "DA_CONFERMARE", "source": None, "sources": None, "reason": "Da individuare"}]
+        a["coherence"] = [{"id": "COE-01", "area": "vincoli", "text": "Coerenza con i vincoli", "related_ids": ["VIN-01"],
+                           "status": "IPOTESI", "source": None, "sources": None, "reason": None}]
+        self.has(pos.validate(a), "PARZIALE richiede almeno un risultato registrato", "positioning")
+        a["coherence"][0]["source"] = dict(tpos.MSG)  # ipotesi dell'utente, con riferimento al messaggio
+        self.assertEqual(pos.validate(a), [])
+        # market 06: un TAM con valore è un risultato, quindi non BLOCCATO
+        a = tmkt.sample(); a["outcome"] = "BLOCCATO_DA_DATI"
+        self.has(mkt.validate(a), "un esito BLOCCATO_* è incompatibile", "market")
+
 
 if __name__ == "__main__":
     unittest.main()

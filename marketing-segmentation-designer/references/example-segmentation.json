@@ -208,5 +208,8 @@
       "text": "Approvare il criterio CRT-02 (frequenza di acquisto dichiarata)",
       "status": "DA_CONFERMARE"
     }
-  ]
+  ],
+  "refused_requests": [],
+  "questions": [],
+  "missing_sources": []
 }

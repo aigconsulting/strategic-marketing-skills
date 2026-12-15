@@ -114,11 +114,11 @@ class ValidateCompetitive(unittest.TestCase):
         self.bad(a, "deve essere > 0 oppure null")
 
     def test_null_subject_category_only_if_blocked_and_no_competitors(self):
-        a = sample(); a["competitors"] = []
+        a = sample(); a["competitors"] = []; a["own_offer"] = None
         a["outcome"] = "BLOCCATO_DA_DATI"; a["outcome_reason"] = "Nessun dato"
         a["context"].update(subject=None, category=None, geography=None, segment=None, period=None)
         self.assertEqual(validate(a), [])
-        a["outcome"] = "BLOCCATO_DA_FONTI"
+        a["outcome"] = "BLOCCATO_DA_FONTI"; a["missing_sources"] = [{"ref": "Rapporto di settore citato dall'utente", "cited": True}]
         self.assertEqual(validate(a), [])
         a = sample(); a["context"]["subject"] = None
         self.assertEqual(validate(a), [])  # tema 10: campo non fornito null con esito non COMPLETO
@@ -158,6 +158,8 @@ class ValidateCompetitive(unittest.TestCase):
             "period": None, "status": "MANCANTE", "source": None, "sources": None,
             "reason": "Nessuna fonte identificabile"}]}]
         a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.bad(a, "BLOCCATO_DA_FONTI richiede almeno una fonte necessaria")
+        a["missing_sources"] = [{"ref": "Rapporto di settore sulle quote di mercato", "cited": False}]
         self.assertEqual(validate(a), [])
         # concorrenti senza evidenze
         a["competitors"] = [{"id": "CMP-01", "name": "GammaTech", "type": None, "evidence": []}]
@@ -252,7 +254,7 @@ class ValidateCompetitive(unittest.TestCase):
         self.bad(a, "id duplicato")
 
     def test_blocked_may_have_no_competitors(self):
-        a = sample(); a["competitors"] = []
+        a = sample(); a["competitors"] = []; a["own_offer"] = None
         self.bad(a, "elenco non vuoto richiesto")
         a["outcome"] = "BLOCCATO_DA_DATI"; a["outcome_reason"] = "Nessun concorrente indicato"
         self.assertEqual(validate(a), [])

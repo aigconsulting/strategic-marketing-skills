@@ -42,7 +42,7 @@ DESC_NUM_RE = re.compile(
 )
 DESCRIPTIVE_KEYS = {"definition", "note", "notes", "description", "numerator", "denominator", "basis"}
 EXEMPT_TEXT_KEYS = {"outcome_reason", "reason", "ref", "approved_by"}
-EXEMPT_PATH_PREFIXES = ("$.gaps", "$.pending_decisions")
+EXEMPT_PATH_PREFIXES = ("$.gaps", "$.pending_decisions", "$.refused_requests")
 
 
 def _iso(v):
@@ -225,7 +225,7 @@ class Track:
         if isinstance(obj, dict):
             if _unexamined(obj):
                 self.unexamined = True
-            if status in ("VERIFICATO", "CONFLITTO_FONTI") or obj.get("value") is not None:
+            if is_result(obj, status):
                 self.has_result = True
 
     def check_complete(self, errors):
@@ -361,3 +361,92 @@ def _any_examined(node):
     if isinstance(node, list):
         return any(_any_examined(v) for v in node)
     return False
+
+
+# --- Esiti e sezioni comuni (contratto comune, «Esiti» e «Campi comuni a tutte le schede») ---
+
+BLOCKED = ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
+RESULT_STATUSES = ("VERIFICATO", "DICHIARATO", "CONFLITTO_FONTI", "DECISIONE_APPROVATA")
+REFUSED_CATEGORIES = ("parere_di_merito", "scelta", "garanzia", "previsione", "punteggio", "dato_a_memoria",
+                      "attestazione_conformita")
+MAX_QUESTIONS = 3
+
+
+def has_ref(obj):
+    """True se la voce ha un riferimento: source con ref, oppure sources con almeno un ref."""
+    src, srcs = obj.get("source"), obj.get("sources")
+    if isinstance(src, dict) and _text(src.get("ref")):
+        return True
+    return isinstance(srcs, list) and any(isinstance(x, dict) and _text(x.get("ref")) for x in srcs)
+
+
+def is_result(obj, status=None):
+    """Un risultato registrato: dato VERIFICATO o DICHIARATO, conflitto fra fonti esaminate, decisione
+    approvata, oppure IPOTESI o NON_APPLICABILE con riferimento a chi li ha indicati (l'utente o un documento).
+    Non sono risultati gli elementi formulati solo dall'agente (PROPOSTA, IPOTESI senza fonte) né le voci
+    DA_CONFERMARE, MANCANTE o NON_VERIFICABILE."""
+    if not isinstance(obj, dict):
+        return False
+    st = obj.get("status") if status is None else status
+    if st in RESULT_STATUSES:
+        return True
+    return st in ("IPOTESI", "NON_APPLICABILE") and has_ref(obj)
+
+
+def cited_unexamined(node, typed=False):
+    """True se la scheda contiene una fonte non esaminata (documento citato e non fornito)."""
+    if isinstance(node, dict):
+        if node.get("examined") is False and _text(node.get("ref")) and (not typed or node.get("type") == "documento"):
+            return True
+        return any(cited_unexamined(v, typed) for k, v in node.items() if k != "refused_requests")
+    if isinstance(node, list):
+        return any(cited_unexamined(v, typed) for v in node)
+    return False
+
+
+def common_sections(doc, errors):
+    """refused_requests, questions e missing_sources (facoltativi, elenchi anche vuoti).
+    Restituisce (numero di richieste rifiutate, numero di fonti mancanti)."""
+    rr = doc.get("refused_requests", [])
+    n_ref = 0
+    if not isinstance(rr, list):
+        errors.append("refused_requests: elenco di richieste rifiutate (anche vuoto)")
+        rr = []
+    for i, r in enumerate(rr):
+        tag = f"refused_requests[{i}]"
+        if not isinstance(r, dict) or not all(_real_text(r.get(k)) for k in ("request", "reason", "redirect")):
+            errors.append(f"{tag}: oggetto con request (la richiesta come l'ha fatta l'utente), category, reason e redirect (testi)")
+            continue
+        if r.get("category") not in REFUSED_CATEGORIES:
+            errors.append(f"{tag}.category: una tra {', '.join(REFUSED_CATEGORIES)}")
+            continue
+        n_ref += 1
+    q = doc.get("questions", [])
+    if not isinstance(q, list) or not all(_real_text(x) for x in q):
+        errors.append("questions: elenco delle domande all'utente (testi), anche vuoto")
+    elif len(q) > MAX_QUESTIONS:
+        errors.append(f"questions: al massimo {MAX_QUESTIONS} domande per risposta (ne hai {len(q)}): tenere le più utili per sbloccare l'esito, il resto in gaps o pending_decisions")
+    ms = doc.get("missing_sources", [])
+    n_ms = 0
+    if not isinstance(ms, list):
+        errors.append("missing_sources: elenco delle fonti necessarie e non disponibili (anche vuoto)")
+        ms = []
+    for i, m in enumerate(ms):
+        if not isinstance(m, dict) or not _real_text(m.get("ref")) or not isinstance(m.get("cited"), bool):
+            errors.append(f"missing_sources[{i}]: oggetto con ref (documento citato o categoria di fonte da consultare, mai un contenuto inventato) e cited (true se citato dall'utente)")
+            continue
+        n_ms += 1
+    return n_ref, n_ms
+
+
+def check_outcome_precedence(doc, errors, has_result, missing_source):
+    """Precedenza degli esiti, uguale in tutte le skill:
+    BLOCCATO_DA_DATI (nessun risultato, mancano dati che l'utente può dare) > BLOCCATO_DA_FONTI (nessun
+    risultato, l'unico ostacolo sono le fonti) > PARZIALE (almeno un risultato, lacune) > COMPLETO."""
+    outcome = doc.get("outcome")
+    if outcome in BLOCKED and has_result:
+        errors.append("outcome: un esito BLOCCATO_* è incompatibile con dati VERIFICATI, con valori con fonte o con fonti in conflitto, cioè con un risultato registrato; usare PARZIALE")
+    if outcome in ("PARZIALE", "COMPLETO") and not has_result:
+        errors.append(f"outcome: {outcome} richiede almeno un risultato registrato (dato VERIFICATO o DICHIARATO con riferimento, conflitto fra fonti esaminate, decisione dell'utente, IPOTESI dell'utente con riferimento al messaggio); elementi formulati solo dall'agente non bastano: usare BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI")
+    if outcome == "BLOCCATO_DA_FONTI" and not missing_source:
+        errors.append("outcome: BLOCCATO_DA_FONTI richiede almeno una fonte necessaria e non disponibile (un documento citato e non esaminato, examined false, oppure una voce in missing_sources); se mancano dati che l'utente può dare l'esito è BLOCCATO_DA_DATI")

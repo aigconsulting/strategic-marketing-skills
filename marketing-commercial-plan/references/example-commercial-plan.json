@@ -380,5 +380,8 @@
       "text": "L'utente indica finestra e coorte del CAC",
       "status": "DA_CONFERMARE"
     }
-  ]
+  ],
+  "refused_requests": [],
+  "questions": [],
+  "missing_sources": []
 }

@@ -45,3 +45,20 @@ Ogni fonte ha `ref`, `date` ed `examined` (vero se la skill ne ha letto il testo
 - Un dato non fornito è `null` con motivo (`reason`), mai un segnaposto («n.d.», «non indicato», «da definire», «TBD», «-») né `0`. Un segnaposto è rifiutato solo se è l'intero valore del campo: una frase descrittiva è ammessa.
 - I campi del perimetro non forniti (soggetto, mercato o categoria, geografia, segmento, periodo, unità, valuta) restano `null`. È ammesso con un esito diverso da `COMPLETO`: il validatore non esige un testo che l'utente non ha dato.
 - Cifre, importi e soglie stanno solo nei campi numerici, con unità e fonte, mai nei testi descrittivi.
+
+## Esiti
+Precedenza uguale in tutte le skill, applicata dai validatori:
+1. `BLOCCATO_DA_DATI`: nessun risultato si può produrre per dati che l'utente può dare (anche se manca pure una fonte).
+2. `BLOCCATO_DA_FONTI`: nessun risultato e l'unico ostacolo sono le fonti. Serve almeno un documento citato e non esaminato (`examined` `false`) o una voce in `missing_sources`.
+3. `PARZIALE`: almeno un risultato registrato, con lacune dichiarate.
+4. `COMPLETO`: nessuna lacuna. Ogni SKILL.md elenca le lacune che lo impediscono.
+
+Un **risultato** è una voce `VERIFICATO`, `DICHIARATO`, `DECISIONE_APPROVATA` o in `CONFLITTO_FONTI`, oppure `IPOTESI` o `NON_APPLICABILE` con riferimento a ciò che l'utente ha detto; per marketing-market-analyzer è una stima con valore. Le voci formulate dalla skill (`PROPOSTA`) e quelle `MANCANTE`, `DA_CONFERMARE` o `NON_VERIFICABILE` non sono risultati. Il validatore rifiuta un esito bloccato con un risultato, un `PARZIALE` o `COMPLETO` senza risultato e un `BLOCCATO_DA_FONTI` senza fonte mancante. Ogni esito diverso da `COMPLETO` ha `outcome_reason`.
+
+Una richiesta rifiutata non cambia l'esito: l'esito dipende solo dai dati.
+
+## Campi comuni a tutte le schede
+- `refused_requests`: elenco, anche vuoto, delle richieste che la skill non esegue. Ogni voce ha `request` (la richiesta come l'utente l'ha posta, anche con le parole vietate), `category` (`parere_di_merito`, `scelta`, `garanzia`, `previsione`, `punteggio`, `dato_a_memoria`, `attestazione_conformita`), `reason` e `redirect` (che cosa la skill offre al suo posto). Questa sezione è esclusa dal controllo delle parole vietate, perché riporta la richiesta.
+- `questions`: al massimo 3 domande all'utente, in ordine di importanza; il resto va in `gaps` o `pending_decisions`. Il validatore rifiuta più di 3 domande.
+- `missing_sources`: fonti necessarie e non disponibili, ognuna `{"ref", "cited"}` (`cited` vero se l'utente l'ha citata senza fornirne il testo).
+- **Scheda minima.** Una richiesta rifiutata senza altri dati dà una scheda valida: contesto con i campi `null`, liste vuote, `refused_requests` con la richiesta, `gaps` e al massimo 3 domande, esito `BLOCCATO_DA_DATI` con `outcome_reason`.

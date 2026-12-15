@@ -20,6 +20,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from marketing_common import (  # noqa: E402
     STATUSES, STATUS_LIST, OUTCOMES, PLACEHOLDERS, _PH, _iso, _src_date, _after, _text, _real_text, _num, _run, check_as_of, check_approvals, check_conflict,
+    is_result, common_sections, check_outcome_precedence, cited_unexamined,
 )
 
 CRITERION_TYPES = (
@@ -182,9 +183,9 @@ def _all_items(doc):
 
 
 def _has_result(doc):
-    """Un risultato registrato: dato VERIFICATO, valore con fonte o conflitto fra fonti."""
-    return any(e.get("status") in ("VERIFICATO", "CONFLITTO_FONTI") or e.get("value") is not None
-               for e in _all_items(doc))
+    """Un risultato registrato (contratto comune): segmento o dato VERIFICATO o DICHIARATO, totale di mercato
+    con fonte, conflitto fra fonti esaminate, IPOTESI dell'utente con riferimento al messaggio."""
+    return any(is_result(e) for e in _all_items(doc))
 
 
 def validate(doc):
@@ -239,8 +240,6 @@ def validate(doc):
         errors.append("segments: elenco non vuoto richiesto (vuoto solo con esito BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI, oppure PARZIALE con market_total presente)")
     if outcome == "BLOCCATO_DA_DATI" and segs:
         errors.append("outcome: BLOCCATO_DA_DATI richiede segments vuoto; con segmenti registrati (anche IPOTESI) usare PARZIALE")
-    if blocked and _has_result(doc):
-        errors.append("outcome: un esito BLOCCATO_* è incompatibile con dati VERIFICATI, con valori con fonte o con fonti in conflitto; usare PARZIALE")
     flagged = False
     not_ok = []  # elementi che impediscono COMPLETO (stato fuori da COMPLETE_OK)
     unexamined = False
@@ -376,6 +375,8 @@ def validate(doc):
         if d.get("status") not in STATUSES:
             errors.append(f"{d['id']}.status: fuori dal vocabolario; stati ammessi: {STATUS_LIST}")
     check_approvals(doc, errors, complete)
+    _n_ref, n_ms = common_sections(doc, errors)
+    check_outcome_precedence(doc, errors, _has_result(doc), n_ms > 0 or cited_unexamined(doc))
     return errors
 
 

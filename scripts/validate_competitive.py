@@ -15,6 +15,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from marketing_common import (  # noqa: E402
     STATUSES, STATUS_LIST, OUTCOMES, PLACEHOLDERS, _PH, _iso, _src_date, _after, _text, _real_text, _num, _run, check_as_of, check_approvals, check_conflict,
+    is_result, common_sections, check_outcome_precedence, cited_unexamined,
 )
 
 TYPES = ("diretto", "indiretto", "alternativa")
@@ -250,6 +251,11 @@ def validate(doc):
         if d.get("status") not in STATUSES:
             errors.append(f"{d['id']}.status: fuori dal vocabolario; stati ammessi: {STATUS_LIST}")
     check_approvals(doc, errors, outcome == "COMPLETO")
+    evs = [e for c in comps if isinstance(c, dict) and isinstance(c.get("evidence"), list) for e in c["evidence"]]
+    if isinstance(own, dict) and isinstance(own.get("evidence"), list):
+        evs += own["evidence"]
+    _n_ref, n_ms = common_sections(doc, errors)
+    check_outcome_precedence(doc, errors, any(is_result(e) for e in evs), n_ms > 0 or cited_unexamined(doc))
     return errors
 
 

@@ -18,12 +18,25 @@ Obiettivi, perimetro geografico, categoria, segmento, periodo, unità e valuta, 
 5. **SOM.** Quota raggiungibile con capacità e ipotesi documentate (`bottom_up`: quantità × valore unitario). Il SOM è sempre `IPOTESI` o `PROPOSTA`: non è un dato osservabile e non equivale a ricavi ottenibili.
 6. **Coerenza.** TAM ≥ SAM ≥ SOM nello stesso perimetro. Più metodi sullo stesso livello vanno confrontati con una nota sulla differenza e sulla sua lettura, senza forzare la convergenza.
 7. **Dati mancanti.** Un input assente rende la stima `null` con motivo, mai 0.
-8. **Validare** con `python3 scripts/validate_market.py <scheda.json>` e riportare l'esito (`COMPLETO`, `PARZIALE`, `BLOCCATO_DA_DATI`, `BLOCCATO_DA_FONTI`) con il motivo. Con SOM solo ipotetico l'esito è di norma `PARZIALE`.
+8. **Esito.** Precedenza comune, uguale in tutte le skill del repository ([contratto comune](../references/marketing-contract.md), «Esiti») e applicata dal validatore:
+   1. `BLOCCATO_DA_DATI`: nessun risultato si può produrre per dati che l'utente può dare (anche se manca pure una fonte);
+   2. `BLOCCATO_DA_FONTI`: nessun risultato e l'unico ostacolo sono le fonti; serve almeno un documento citato e non esaminato (`examined` `false`) o una voce in `missing_sources`;
+   3. `PARZIALE`: almeno un risultato registrato, con lacune dichiarate;
+   4. `COMPLETO`: nessuna lacuna.
+   Il validatore rifiuta un esito bloccato con un risultato, un `PARZIALE` o `COMPLETO` senza risultato e un `BLOCCATO_DA_FONTI` senza fonte mancante. Una richiesta rifiutata (garanzia, scelta, punteggio, previsione, dato a memoria) non cambia l'esito, che dipende solo dai dati: si registra in `refused_requests`. Ogni esito non `COMPLETO` richiede `outcome_reason`.
+   - **Risultato** in questa skill: una stima (TAM, SAM o SOM) con valore. Con un esito bloccato `estimates` può essere vuoto (scheda minima, nessuna stima fittizia con valore `null`).
+   - **Lacune che impediscono `COMPLETO`**: perimetro con un campo `null`, `as_of` `null`, stime `MANCANTE`, `DA_CONFERMARE` o senza fonte; il SOM è sempre un'ipotesi, quindi con un SOM l'esito è di norma `PARZIALE`.
+9. **Validare** con `python3 scripts/validate_market.py <scheda.json>` dalla radice del repository e riportare l'esito con il motivo.
+
+## Chiavi JSON essenziali
+- `context` (perimetro, `as_of`), `estimates` (TAM, SAM, SOM con metodo, ingressi, valore, stato e fonte), `outcome`, `outcome_reason`, `gaps`, `pending_decisions`.
+- Campi comuni ([contratto](../references/marketing-contract.md), «Campi comuni a tutte le schede»): `refused_requests` (`request`, `category`, `reason`, `redirect`; esclusa dal controllo delle parole vietate), `questions` (al massimo 3, controllato dal validatore), `missing_sources` (`ref`, `cited`). Una richiesta rifiutata senza altri dati dà una scheda minima valida (`BLOCCATO_DA_DATI`, liste vuote).
 
 ## Output
 Scheda come in [market-sizing-template.md](references/market-sizing-template.md), con esempio sintetico in [example-market-analysis.json](references/example-market-analysis.json). Contratto comune: [marketing-contract.md](../references/marketing-contract.md). Casi di prova: [test-cases.md](references/test-cases.md).
 
 ## Guardrail
+- Una richiesta vietata (garanzia, previsione, scelta, punteggio, dato a memoria, attestazione) si registra in `refused_requests` con il rimando a ciò che la skill offre; non cambia l'esito.
 - Non inventare dati, quote di mercato, volumi, costi o fonti; nessun ricavo garantito.
 - Non equiparare mercato totale a ricavi ottenibili né presentare il SOM come previsione.
 - Nessuna decisione, transazione o azione esterna automatica.

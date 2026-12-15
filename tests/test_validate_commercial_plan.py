@@ -329,6 +329,8 @@ class ValidateCommercialPlan(unittest.TestCase):
         a["outcome"] = "BLOCCATO_DA_DATI"
         self.assertEqual(validate(a), [])
         a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.bad(a, "BLOCCATO_DA_FONTI richiede almeno una fonte necessaria")
+        a["missing_sources"] = [{"ref": "Rapporto di settore citato dall'utente", "cited": True}]
         self.assertEqual(validate(a), [])
         a["outcome"] = "PARZIALE"
         self.bad(a, "almeno un elemento registrato")

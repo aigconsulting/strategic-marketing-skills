@@ -20,6 +20,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from marketing_common import *  # noqa: E402,F401,F403
 from marketing_common import _iso, _text, _real_text, _num, _walk, _id, _gaps_and_decisions, _context, _outcome, _run, _any_examined, _status_and_sources, _pdate, _bounds  # noqa: E402,F401
+from marketing_common import common_sections, check_outcome_precedence, cited_unexamined, check_approvals  # noqa: E402
 
 SEG_RE = re.compile(r"^SEG-\d{2,}$")
 NEC_RE = re.compile(r"^NEC-\d{2,}$")
@@ -315,8 +316,8 @@ def validate(doc):
             if not any(isinstance(c, dict) and c.get("area") == area and c.get("status") in COMPLETE_OK for c in coherence):
                 errors.append(f"coherence: COMPLETO richiede un controllo di coerenza con area {area} in stato VERIFICATO, DICHIARATO o NON_APPLICABILE")
         tr.check_complete(errors)
-    if blocked and tr.has_result:
-        errors.append("outcome: un esito BLOCCATO_* è incompatibile con dati VERIFICATI o con fonti in conflitto; usare PARZIALE")
+    _n_ref, n_ms = common_sections(doc, errors)
+    check_outcome_precedence(doc, errors, tr.has_result, n_ms > 0 or cited_unexamined(doc, typed=True))
     _gaps_and_decisions(doc, errors)
     check_approvals(doc, errors, complete)
     return errors

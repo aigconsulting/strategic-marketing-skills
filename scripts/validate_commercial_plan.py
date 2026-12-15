@@ -23,6 +23,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from marketing_common import *  # noqa: E402,F401,F403
 from marketing_common import _iso, _text, _real_text, _num, _walk, _id, _gaps_and_decisions, _context, _outcome, _run, _any_examined, _status_and_sources, _pdate, _bounds  # noqa: E402,F401
+from marketing_common import common_sections, check_outcome_precedence, cited_unexamined, check_approvals  # noqa: E402
 
 OBJ_RE = re.compile(r"^OBJ-\d{2,}$")
 CHN_RE = re.compile(r"^CHN-\d{2,}$")
@@ -468,8 +469,8 @@ def validate(doc):
         if not (objectives and channels and activities and kpis):
             errors.append("outcome: COMPLETO richiede almeno un obiettivo, un canale, un'attività e un indicatore")
         tr.check_complete(errors)
-    if blocked and tr.has_result:
-        errors.append("outcome: un esito BLOCCATO_* è incompatibile con dati VERIFICATI, con valori con fonte o con fonti in conflitto; usare PARZIALE")
+    _n_ref, n_ms = common_sections(doc, errors)
+    check_outcome_precedence(doc, errors, tr.has_result, n_ms > 0 or cited_unexamined(doc, typed=True))
     _gaps_and_decisions(doc, errors)
     check_approvals(doc, errors, complete)
     return errors

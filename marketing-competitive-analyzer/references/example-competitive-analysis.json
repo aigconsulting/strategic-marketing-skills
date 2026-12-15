@@ -126,5 +126,8 @@
       "text": "Stabilire quali fonti di canale usare per Marca Alfa",
       "status": "DA_CONFERMARE"
     }
-  ]
+  ],
+  "refused_requests": [],
+  "questions": [],
+  "missing_sources": []
 }

@@ -84,5 +84,8 @@
       "source": null,
       "reason": null
     }
-  ]
+  ],
+  "refused_requests": [],
+  "questions": [],
+  "missing_sources": []
 }

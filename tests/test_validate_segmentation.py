@@ -236,7 +236,7 @@ class ValidateSegmentation(unittest.TestCase):
         a["criteria"] = []
         a["context"].update(subject=None, market=None, geography=None, period=None)
         self.assertEqual(validate(a), [])
-        a["outcome"] = "BLOCCATO_DA_FONTI"
+        a["outcome"] = "BLOCCATO_DA_FONTI"; a["missing_sources"] = [{"ref": "Rapporto di settore citato dall'utente", "cited": True}]
         self.assertEqual(validate(a), [])
 
     def test_null_subject_allowed_with_examined_data_if_not_complete(self):
@@ -336,7 +336,7 @@ class ValidateSegmentation(unittest.TestCase):
     def test_blocked_incompatible_with_results(self):
         a = sample(); a["outcome"] = "BLOCCATO_DA_FONTI"; a["segments"] = []
         self.bad(a, "incompatibile con dati VERIFICATI")  # market_total DICHIARATO con valore
-        a["market_total"] = None
+        a["market_total"] = None; a["missing_sources"] = [{"ref": "Rapporto di settore citato dall'utente", "cited": True}]
         self.assertEqual(validate(a), [])
         a = sample(); a["outcome"] = "BLOCCATO_DA_FONTI"; a["market_total"] = None
         self.bad(a, "incompatibile con dati VERIFICATI")  # segmenti con dati verificati
@@ -348,6 +348,7 @@ class ValidateSegmentation(unittest.TestCase):
         a["segments"] = [seg(a, "SEG-02")]
         a["segments"][0]["characteristics"] = []; a["segments"][0]["needs"] = []
         a["segments"][0]["size"].update(value=None, status="MANCANTE", reason="Rapporto citato non fornito", source=None, sources=None)
+        a["missing_sources"] = [{"ref": "Rapporto di settore citato dall'utente", "cited": True}]
         self.assertEqual(validate(a), [])
 
     def test_criterion_types_technical_and_use(self):

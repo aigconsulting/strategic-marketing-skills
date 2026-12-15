@@ -13,6 +13,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from marketing_common import (  # noqa: E402
     STATUSES, STATUS_LIST, OUTCOMES, PLACEHOLDERS, _PH, _iso, _src_date, _after, _text, _real_text, _num, _run, check_as_of,
+    common_sections, check_outcome_precedence, cited_unexamined,
 )
 
 LEVELS = ("TAM", "SAM", "SOM")
@@ -93,9 +94,12 @@ def validate(doc):
         errors.append("outcome_reason: motivo richiesto per un esito non COMPLETO")
 
     ests = doc.get("estimates")
-    if not isinstance(ests, list) or not ests:
-        errors.append("estimates: elenco non vuoto richiesto")
+    blocked = outcome in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
+    _n_ref, n_ms = common_sections(doc, errors)
+    if not isinstance(ests, list) or (not ests and not blocked):
+        errors.append("estimates: elenco richiesto, non vuoto salvo esito BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI (scheda minima: nessuna stima fittizia)")
         return errors
+    check_outcome_precedence(doc, errors, has_value, n_ms > 0 or cited_unexamined(doc))
 
     seen, by_level = set(), {lv: [] for lv in LEVELS}
     for n, est in enumerate(ests):
