@@ -51,4 +51,4 @@ Scheda come in [segmentation-template.md](references/segmentation-template.md), 
 - Distinguere analisi preliminare, proposte e verifiche effettive.
 
 ## Stato di maturità
-Pilota. Gli 8 scenari della prova con agente isolato sono in [eval-results.md](references/eval-results.md) (una sola esecuzione, indicativa); i 10 casi di [test-cases.md](references/test-cases.md) non sono ancora stati eseguiti. Il validatore controlla forma e coerenza di stati, fonti e dati, non la qualità della segmentazione.
+Pilota. Gli 8 scenari della prova con agente isolato sono in [eval-results.md](references/eval-results.md) (una sola esecuzione, indicativa). Prima prova cieca sui 10 casi di [test-cases.md](references/test-cases.md) (2026-12-15): esiti, temi corretti e ri-validazione delle schede in [eval-results.md](references/eval-results.md); le regole nuove non sono ancora state riprovate con un agente. Il validatore controlla forma e coerenza di stati, fonti e dati, non la qualità della segmentazione.

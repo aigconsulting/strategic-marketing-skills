@@ -51,4 +51,4 @@ Scheda come in [competitive-analysis-template.md](references/competitive-analysi
 - Distinguere analisi preliminare, proposte e verifiche effettive.
 
 ## Stato di maturità
-Pilota. I casi di [test-cases.md](references/test-cases.md) e una seconda serie di 8 scenari sono stati eseguiti una volta ciascuno con un agente a cui era stata fornita solo la skill ([eval-results.md](references/eval-results.md)); le regole aggiunte dopo la seconda prova non sono ancora state riprovate. Il validatore controlla forma e coerenza delle evidenze, non la qualità dell'analisi.
+Pilota. I casi di [test-cases.md](references/test-cases.md) e una seconda serie di 8 scenari sono stati eseguiti una volta ciascuno con un agente a cui era stata fornita solo la skill ([eval-results.md](references/eval-results.md)). Prima prova cieca sui 10 casi di [test-cases.md](references/test-cases.md) (2026-12-15): esiti, temi corretti e ri-validazione delle schede in [eval-results.md](references/eval-results.md); le regole nuove non sono ancora state riprovate con un agente. Il validatore controlla forma e coerenza delle evidenze, non la qualità dell'analisi.

@@ -46,4 +46,4 @@ Scheda come in [market-sizing-template.md](references/market-sizing-template.md)
 - Distinguere analisi preliminare, proposte e verifiche effettive; fonti ufficiali da verificare, ad esempio Eurostat e Istat.
 
 ## Stato di maturità
-Pilota. I casi di [test-cases.md](references/test-cases.md) sono stati eseguiti una volta con un agente a cui era stata fornita solo la skill ([eval-results.md](references/eval-results.md)); le regole sulle cifre senza fonte e sui campi non forniti sono state aggiunte dopo e non sono ancora state riprovate. Il validatore controlla forma e ricalcolabilità, non la qualità della stima.
+Pilota. I casi di [test-cases.md](references/test-cases.md) sono stati eseguiti una volta con un agente a cui era stata fornita solo la skill ([eval-results.md](references/eval-results.md)). Prima prova cieca sui 10 casi di [test-cases.md](references/test-cases.md) (2026-12-15): esiti, temi corretti e ri-validazione delle schede in [eval-results.md](references/eval-results.md); le regole nuove non sono ancora state riprovate con un agente. Il validatore controlla forma e ricalcolabilità, non la qualità della stima.

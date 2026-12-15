@@ -48,4 +48,4 @@ Scheda come in [commercial-plan-template.md](references/commercial-plan-template
 - Distinguere analisi preliminare, proposte e verifiche effettive.
 
 ## Stato di maturità
-Pilota. I 10 casi di [test-cases.md](references/test-cases.md) non sono ancora stati eseguiti con un agente isolato. Il validatore controlla forma, coerenza aritmetica e di riferimenti, stati e fonti, non la qualità del piano né la realizzabilità degli obiettivi.
+Pilota. Prima prova cieca sui 10 casi di [test-cases.md](references/test-cases.md) (2026-12-15): esiti, temi corretti e ri-validazione delle schede in [eval-results.md](references/eval-results.md); le regole nuove non sono ancora state riprovate con un agente. Il validatore controlla forma, coerenza aritmetica e di riferimenti, stati e fonti, non la qualità del piano né la realizzabilità degli obiettivi.

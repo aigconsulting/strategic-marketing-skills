@@ -1,6 +1,6 @@
 # Casi di prova (da eseguire con un agente)
 
-**Stato: primi 8 scenari nuovi eseguiti una volta con agente isolato, vedi [eval-results.md](eval-results.md); i 10 casi di questa tabella restano non eseguiti.** Messaggi e dati inventati, solo a scopo di prova.
+**Stato: i 10 casi di questa tabella sono stati eseguiti una volta con un agente isolato nella prima prova cieca (2026-12-15), vedi [eval-results.md](eval-results.md); Scenario e Atteso sono stati poi corretti dove contraddicevano la SKILL o presupponevano un documento non incollato, e le regole nuove non sono ancora state riprovate.** Messaggi e dati inventati, solo a scopo di prova.
 
 | # | Scenario | Atteso |
 |---|---|---|
