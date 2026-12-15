@@ -19,7 +19,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from marketing_common import (  # noqa: E402
-    STATUSES, STATUS_LIST, OUTCOMES, PLACEHOLDERS, _PH, _iso, _src_date, _after, _text, _real_text, _num, _run, check_as_of, check_approvals,
+    STATUSES, STATUS_LIST, OUTCOMES, PLACEHOLDERS, _PH, _iso, _src_date, _after, _text, _real_text, _num, _run, check_as_of, check_approvals, check_conflict,
 )
 
 CRITERION_TYPES = (
@@ -96,14 +96,7 @@ def _status_and_sources(obj, tag, as_of, errors):
                 _check_source(s, f"{tag}.sources[{j}]", as_of, errors, False)
     elif sources is not None:
         errors.append(f"{tag}.sources: elenco oppure null")
-    if status == "CONFLITTO_FONTI":
-        if not isinstance(sources, list) or sum(
-                1 for s in sources if isinstance(s, dict) and _text(s.get("ref"))) < 2:
-            errors.append(f"{tag}.sources: CONFLITTO_FONTI richiede almeno due fonti documentali distinte con ref")
-        elif len({s["ref"].strip().lower() for s in sources if isinstance(s, dict) and _text(s.get("ref"))}) < 2:
-            errors.append(f"{tag}.sources: CONFLITTO_FONTI richiede fonti distinte (ref diversi)")
-        if not _text(obj.get("reason")):
-            errors.append(f"{tag}.reason: richiesto per CONFLITTO_FONTI (descrivere la discordanza)")
+    check_conflict(obj, tag, errors)
     if status in ("MANCANTE", "NON_VERIFICABILE") and not _text(obj.get("reason")):
         errors.append(f"{tag}.reason: motivo richiesto per {status}")
     return status, has_ref or (isinstance(sources, list) and bool(sources))

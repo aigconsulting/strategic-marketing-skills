@@ -93,6 +93,61 @@ class Contract(unittest.TestCase):
         e["source"]["date"] = "2026"
         self.has(mkt.validate(a), "source.date", "market")
 
+    # Tema 2: CONFLITTO_FONTI solo con documenti esaminati; cifre delle fonti in sources[].value
+    def _conflict_cases(self):
+        """(nome, validate, scheda, voce in conflitto, fonte tipizzata?) con due documenti esaminati."""
+        out = []
+        a = tcom.sample(); b = a["budget_total"]
+        b.update(amount=None, status="CONFLITTO_FONTI", reason="Budget approvato e piano finanziario discordano", source=None,
+                 sources=[dict(tcom.DOC, ref="Budget approvato demo", value=120000), dict(tcom.DOC, ref="Piano finanziario demo", value=150000)])
+        out.append(("commercial", com.validate, a, b))
+        a = tseg.sample(); z = tseg.seg(a, "SEG-01")["size"]
+        z.update(value=None, status="CONFLITTO_FONTI", reason="Due rapporti discordano", source=None,
+                 sources=[dict(tseg.EXAM, ref="Rapporto A", value=40000), dict(tseg.EXAM, ref="Indagine B", value=55000)])
+        out.append(("segmentation", seg.validate, a, z))
+        a = tcmp.sample(); e = tcmp.ev(a, "EVD-01")
+        e.update(value=None, status="CONFLITTO_FONTI", reason="Listino e rilevazione discordano", source=None,
+                 sources=[{"ref": "Listino demo", "date": "2026-01-15", "examined": True, "value": 1.8},
+                          {"ref": "Rilevazione demo", "date": "2026-02-02", "examined": True, "value": 2.1}])
+        out.append(("competitive", cmp_.validate, a, e))
+        a = tpos.sample(); p = tpos.get(a, "claims", "CLM-01")["proof"]
+        p.update(status="CONFLITTO_FONTI", reason="Scheda tecnica e rapporto di laboratorio discordano", source=None,
+                 sources=[dict(tpos.DOC, ref="Scheda tecnica demo", value=24), dict(tpos.DOC, ref="Rapporto laboratorio demo", value=18)])
+        tpos.get(a, "claims", "CLM-01").update(status="CONFLITTO_FONTI", reason="Prova in conflitto")
+        out.append(("positioning", pos.validate, a, p))
+        return out
+
+    def test_conflict_with_examined_documents(self):
+        for name, validate, a, item in self._conflict_cases():
+            self.assertEqual(validate(a), [], name)
+
+    def test_conflict_with_cited_documents_is_to_confirm(self):
+        for name, validate, a, item in self._conflict_cases():
+            for s in item["sources"]:
+                s["examined"] = False
+            self.has(validate(a), "CONFLITTO_FONTI richiede fonti documentali esaminate", name)
+            item["status"] = "DA_CONFERMARE"
+            if name == "positioning":
+                a["claims"][0]["status"] = "DA_CONFERMARE"
+            self.assertEqual(validate(a), [], name)
+
+    def test_conflict_never_picks_a_value(self):
+        for name, validate, a, item in self._conflict_cases():
+            if name == "positioning":
+                continue  # la prova non ha un valore numerico
+            key = "amount" if "amount" in item else "value"
+            item[key] = item["sources"][0]["value"]
+            self.has(validate(a), "con CONFLITTO_FONTI il valore è null", name)
+            item["status"] = "DA_CONFERMARE"
+            if name == "commercial":
+                item["source"] = dict(tcom.MSG)
+            self.has(validate(a), "fonti con cifre diverse, il valore resta null", name)
+
+    def test_source_value_is_a_number(self):
+        for name, validate, a, item in self._conflict_cases():
+            item["sources"][0]["value"] = "120.000 euro"
+            self.has(validate(a), "sources[0].value: cifra riportata dalla fonte", name)
+
 
 if __name__ == "__main__":
     unittest.main()

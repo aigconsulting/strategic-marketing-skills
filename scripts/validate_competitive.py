@@ -14,7 +14,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from marketing_common import (  # noqa: E402
-    STATUSES, STATUS_LIST, OUTCOMES, PLACEHOLDERS, _PH, _iso, _src_date, _after, _text, _real_text, _num, _run, check_as_of, check_approvals,
+    STATUSES, STATUS_LIST, OUTCOMES, PLACEHOLDERS, _PH, _iso, _src_date, _after, _text, _real_text, _num, _run, check_as_of, check_approvals, check_conflict,
 )
 
 TYPES = ("diretto", "indiretto", "alternativa")
@@ -86,12 +86,7 @@ def _evidence(ev, tag, ctx, errors):
         errors.append(f"{tag}.source: VERIFICATO richiede fonte esaminata e datata")
     if status in ("VERIFICATO", "DICHIARATO") and not has_ref:
         errors.append(f"{tag}.source.ref: riferimento alla fonte richiesto per uno stato {status}; senza fonte identificabile usare IPOTESI (stati ammessi: {STATUS_LIST})")
-    if status == "CONFLITTO_FONTI":
-        if not isinstance(sources, list) or sum(
-                1 for s in sources if isinstance(s, dict) and _text(s.get("ref"))) < 2:
-            errors.append(f"{tag}.sources: CONFLITTO_FONTI richiede almeno due fonti con ref")
-        if not _text(ev.get("reason")):
-            errors.append(f"{tag}.reason: richiesto per CONFLITTO_FONTI (descrivere la discordanza)")
+    check_conflict(ev, tag, errors)
     if isinstance(sources, list):
         for j, s in enumerate(sources):
             if not isinstance(s, dict) or not _text(s.get("ref")):

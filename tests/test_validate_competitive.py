@@ -144,6 +144,8 @@ class ValidateCompetitive(unittest.TestCase):
             for e in c["evidence"]:
                 for s in ([e["source"]] if e.get("source") else []) + (e.get("sources") or []):
                     s["examined"] = False
+                if e["status"] == "CONFLITTO_FONTI":  # fonti solo citate: niente conflitto (tema 2)
+                    e["status"] = "DA_CONFERMARE"
         return a
 
     def test_null_subject_category_allowed_with_named_competitors_if_declared_only(self):
@@ -205,7 +207,7 @@ class ValidateCompetitive(unittest.TestCase):
         for c in a["competitors"]:
             for e in c["evidence"]:
                 if e["status"] == "CONFLITTO_FONTI":
-                    e.update(status="IPOTESI", reason=None, sources=None)
+                    e.update(status="IPOTESI", value="Solo GDO", reason=None, sources=None)
                 elif e["status"] == "MANCANTE":
                     e.update(status="NON_APPLICABILE", reason=None)
         self.bad(a, "tipo di concorrente null")
@@ -217,7 +219,7 @@ class ValidateCompetitive(unittest.TestCase):
         for c in a["competitors"]:
             for e in c["evidence"]:
                 if e["status"] == "CONFLITTO_FONTI":
-                    e.update(status="IPOTESI", reason=None, sources=None)
+                    e.update(status="IPOTESI", value="Solo GDO", reason=None, sources=None)
                 elif e["status"] == "MANCANTE":
                     e.update(status="NON_APPLICABILE", reason=None)
         self.assertEqual(validate(a), [])

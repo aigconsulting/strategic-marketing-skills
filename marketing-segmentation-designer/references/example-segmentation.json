@@ -179,14 +179,16 @@
         "source": null,
         "sources": [
           {
-            "ref": "Rapporto di settore demo sull'e-commerce (sintetico)",
+            "ref": "Rapporto di settore demo sull'e-commerce (sintetico), testo incollato dall'utente",
             "date": "2025-11-01",
-            "examined": true
+            "examined": true,
+            "value": 300000
           },
           {
-            "ref": "Indagine associativa demo (sintetica)",
+            "ref": "Indagine associativa demo (sintetica), testo incollato dall'utente",
             "date": "2025-09-10",
-            "examined": false
+            "examined": true,
+            "value": 450000
           }
         ],
         "reason": "Le due fonti riportano dimensioni diverse per lo stesso segmento"

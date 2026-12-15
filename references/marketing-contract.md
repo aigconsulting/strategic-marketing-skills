@@ -30,6 +30,11 @@ Ogni fonte ha `ref`, `date` ed `examined` (vero se la skill ne ha letto il testo
 - **Dichiarazione in chat.** `DICHIARATO` con riferimento al messaggio: «Messaggio dell'utente del AAAA-MM-GG», oppure «Messaggio dell'utente» se il messaggio non è datato. Mai `VERIFICATO`. «Ne sono sicuro» o «lo so per certo» non cambiano lo stato.
 - **Scelte e fatti.** Le scelte e le dichiarazioni dell'organizzazione (obiettivi, budget, canali, attività, segmenti, alternative, criteri, vincoli dichiarati) possono restare `DICHIARATO` anche in un esito `COMPLETO`, se la SKILL lo ammette. I fatti (dimensioni e totali di mercato, prezzi rilevati, quote, margini, costi, consuntivi, risultati di test) richiedono `VERIFICATO` per un esito `COMPLETO`.
 
+## Fonti in contrasto
+- `CONFLITTO_FONTI` solo con almeno due fonti documentali distinte ed **esaminate** (testo incollato o allegato): valore della voce `null`, la cifra di ciascuna fonte in `sources[].value`, la discordanza in `reason`. Nessuna scelta né media.
+- Se i documenti discordanti sono solo citati dall'utente («il budget approvato dice 120.000, il piano finanziario 150.000»), il conflitto non è registrabile come tale: la voce è `DA_CONFERMARE`, con valore `null`, le due fonti `examined` `false` e le loro cifre in `sources[].value`, più una decisione pendente su quale fonte usare.
+- Fonti con cifre diverse non danno mai un valore alla voce: resta `null` finché l'utente non indica quale fonte usare.
+
 ## Date
 - `as_of` è la data del messaggio dell'utente, se il messaggio la indica. Altrimenti è `null`: non si usa la data della sessione né un'altra data dedotta. Una scheda con `as_of` `null` non può essere `COMPLETO`.
 - `approved_on` è la data dell'approvazione indicata dall'utente («con questo messaggio del 2026-12-15 approvo…»). Se l'utente non la indica è `null`. La voce resta `DECISIONE_APPROVATA` con `approved_by`, ma la scheda non può essere `COMPLETO` finché la data manca.

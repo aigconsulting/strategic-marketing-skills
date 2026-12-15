@@ -301,8 +301,13 @@ class ValidateSegmentation(unittest.TestCase):
     def test_market_total_conflict_and_complete(self):
         a = sample(); m = a["market_total"]
         m.update(value=None, status="CONFLITTO_FONTI", reason="A 2 milioni, B 3,2 milioni", source=None,
-                 sources=[{"ref": "Report A", "date": "2026-03", "examined": False},
-                          {"ref": "Report B", "date": "2026-02", "examined": False}])
+                 sources=[{"ref": "Report A", "date": "2026-03", "examined": True, "value": 2000000},
+                          {"ref": "Report B", "date": "2026-02", "examined": True, "value": 3200000}])
+        self.assertEqual(validate(a), [])
+        for s in m["sources"]:
+            s["examined"] = False  # rapporti solo citati: nessun conflitto registrabile (tema 2)
+        self.bad(a, "CONFLITTO_FONTI richiede fonti documentali esaminate")
+        m["status"] = "DA_CONFERMARE"
         self.assertEqual(validate(a), [])
         a = make_complete(sample()); a["market_total"] = copy.deepcopy(sample()["market_total"])
         self.bad(a, "fonti non esaminate")

@@ -161,20 +161,44 @@ def _status_and_sources(obj, tag, as_of, errors, allowed=None):
                 _check_source(s, f"{tag}.sources[{j}]", as_of, errors, False)
     elif sources is not None:
         errors.append(f"{tag}.sources: elenco oppure null")
-    if status == "CONFLITTO_FONTI":
-        docs = [s for s in (sources if isinstance(sources, list) else [])
-                if isinstance(s, dict) and _text(s.get("ref")) and s.get("type") == "documento"]
-        if len(docs) < 2:
-            errors.append(f"{tag}.sources: CONFLITTO_FONTI richiede almeno due fonti documentali distinte (type documento) con ref")
-        elif len({s["ref"].strip().lower() for s in docs}) < 2:
-            errors.append(f"{tag}.sources: CONFLITTO_FONTI richiede fonti distinte (ref diversi)")
-        elif any(s.get("examined") is not True for s in docs):
-            errors.append(f"{tag}.sources: CONFLITTO_FONTI richiede fonti documentali esaminate (examined true)")
-        if not _text(obj.get("reason")):
-            errors.append(f"{tag}.reason: richiesto per CONFLITTO_FONTI (descrivere la discordanza)")
+    check_conflict(obj, tag, errors, typed=True)
     if status in ("MANCANTE", "NON_VERIFICABILE", "NON_APPLICABILE") and not _text(obj.get("reason")):
         errors.append(f"{tag}.reason: motivo richiesto per {status}")
     return status, has_ref or (isinstance(sources, list) and bool(sources))
+
+
+VALUE_KEYS = ("value", "amount", "target_value")
+
+
+def check_conflict(obj, tag, errors, typed=False):
+    """Fonti in contrasto (contratto comune, «Fonti in contrasto»).
+
+    - sources[].value: la cifra riportata da ciascuna fonte (numero oppure null).
+    - CONFLITTO_FONTI: almeno due fonti documentali distinte ED esaminate (testo incollato o allegato),
+      motivo e valore null. Con documenti solo citati: DA_CONFERMARE, valore null e cifre in sources[].value.
+    - Fonti con cifre diverse: il valore della voce resta null (nessuna scelta né media).
+    """
+    status, sources = obj.get("status"), obj.get("sources")
+    lst = [x for x in sources if isinstance(x, dict)] if isinstance(sources, list) else []
+    for j, x in enumerate(lst):
+        if x.get("value") is not None and (not _num(x.get("value")) or x["value"] <= 0):
+            errors.append(f"{tag}.sources[{j}].value: cifra riportata dalla fonte, numero > 0 oppure null")
+    own = [obj.get(k) for k in VALUE_KEYS if obj.get(k) is not None]
+    if status == "CONFLITTO_FONTI":
+        docs = [x for x in lst if _text(x.get("ref")) and (not typed or x.get("type") == "documento")]
+        if len(docs) < 2:
+            errors.append(f"{tag}.sources: CONFLITTO_FONTI richiede almeno due fonti documentali distinte" + (" (type documento)" if typed else "") + " con ref")
+        elif len({x["ref"].strip().lower() for x in docs}) < 2:
+            errors.append(f"{tag}.sources: CONFLITTO_FONTI richiede fonti distinte (ref diversi)")
+        elif any(x.get("examined") is not True for x in docs):
+            errors.append(f"{tag}.sources: CONFLITTO_FONTI richiede fonti documentali esaminate (testo incollato o allegato, examined true); con documenti solo citati usare DA_CONFERMARE, valore null e le cifre di ciascuna fonte in sources[].value")
+        if not _text(obj.get("reason")):
+            errors.append(f"{tag}.reason: richiesto per CONFLITTO_FONTI (descrivere la discordanza)")
+        if own:
+            errors.append(f"{tag}: con CONFLITTO_FONTI il valore è null (nessuna scelta né media); le cifre stanno in sources[].value")
+    vals = {x["value"] for x in lst if _num(x.get("value"))}
+    if len(vals) > 1 and own and status != "CONFLITTO_FONTI":
+        errors.append(f"{tag}: fonti con cifre diverse, il valore resta null (nessuna scelta né media) finché l'utente non indica la fonte da usare")
 
 
 def _unexamined(obj):
