@@ -43,6 +43,8 @@ ASSUMPTION_STATUSES = ("IPOTESI", "PROPOSTA", "DA_CONFERMARE", "DICHIARATO", "DE
 MTR_KINDS = ("volume", "conversione", "prezzo", "margine", "costo")
 KPI_KINDS = ("CAC", "LTV", "ROAS", "CONVERSIONE", "ALTRO")
 MARGIN_BASES = ("margine", "ricavi")
+WINDOW_UNITS = ("giorni", "mesi")
+FACT_KINDS = ("margine", "costo")
 FORBIDDEN = {}
 for _k in ("punteggio", "score", "ranking", "rank", "winner", "vincitore", "migliore", "canale_migliore",
            "best_channel", "raccomandata", "recommended", "preferred", "preferita"):
@@ -164,8 +166,6 @@ def validate(doc):
         errors.append("revenue_model: oggetto oppure null")
         model = None
     registered = any((objectives, channels, bitems, activities, inputs, funnel, assumptions, kpis, btotal, model))
-    if outcome == "BLOCCATO_DA_DATI" and registered:
-        errors.append("outcome: BLOCCATO_DA_DATI richiede una scheda senza elementi registrati; con elementi registrati (anche IPOTESI) usare PARZIALE")
     if not blocked and not registered:
         errors.append("objectives: almeno un elemento registrato richiesto (scheda vuota solo con esito BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI)")
 
@@ -261,6 +261,9 @@ def validate(doc):
             continue
         if not _real_text(a.get("text")):
             errors.append(f"{tag}.text: testo non vuoto richiesto (mai un segnaposto)")
+        # ipotesi numerica dell'utente (es. retention annua): valore nel campo numerico, mai nel testo
+        asrc = a.get("source")
+        _number(a, "value", tag, errors, st, isinstance(asrc, dict) and _text(asrc.get("ref")), what="valore di ipotesi")
         if i:
             ipo_ids.add(i)
 
@@ -277,7 +280,16 @@ def validate(doc):
         src = m.get("source")
         v = _number(m, "value", tag, errors, st, isinstance(src, dict) and _text(src.get("ref")))
         per = _period(m.get("period"), f"{tag}.period", errors)
-        _inside(per, plan, f"{tag}.period", errors)
+        hist = m.get("historical", False)
+        if not isinstance(hist, bool):
+            errors.append(f"{tag}.historical: true (dato consuntivo di un periodo passato) o false")
+            hist = False
+        if not hist:
+            _inside(per, plan, f"{tag}.period", errors)
+        elif st not in ("VERIFICATO", "DICHIARATO", "MANCANTE", "DA_CONFERMARE", "NON_VERIFICABILE", "CONFLITTO_FONTI"):
+            errors.append(f"{tag}: un dato storico (historical true) è un fatto: VERIFICATO, DICHIARATO o, se manca, MANCANTE/DA_CONFERMARE (mai IPOTESI o PROPOSTA)")
+        if complete and v is not None and (hist or kind in FACT_KINDS) and st != "VERIFICATO":
+            errors.append(f"{tag}: COMPLETO richiede VERIFICATO per un fatto (margine, costo o dato storico) con valore; {st} non basta")
         if v is not None:
             if kind == "conversione" and (m.get("unit") != "rapporto" or v > 1):
                 errors.append(f"{tag}: una conversione è un rapporto con unit 'rapporto' e valore tra 0 (escluso) e 1")
@@ -287,8 +299,8 @@ def validate(doc):
                 errors.append(f"{tag}.currency: valuta richiesta per un margine in importo")
             if kind in ("prezzo", "costo") and not _real_text(m.get("currency")):
                 errors.append(f"{tag}.currency: valuta richiesta per {kind}")
-            if kind == "volume" and per is None:
-                errors.append(f"{tag}.period: un volume con valore richiede period con start e end")
+            if kind == "volume" and per is None and (complete or hist):
+                errors.append(f"{tag}.period: un volume con valore richiede period con start e end (senza periodo è ammesso solo con esito non COMPLETO e non entra nello scenario di ricavi)")
             if m.get("currency") is not None and cur is not None and m["currency"] != cur:
                 errors.append(f"{tag}.currency: diversa da context.currency {cur}")
             if m.get("currency") is not None and cur is None:
@@ -373,6 +385,8 @@ def validate(doc):
             needed = ["volume_id", "price_id"] + (["conversion_id"] if model.get("conversion_id") is not None else [])
             if any(k not in refs or refs[k][1] is None for k in needed):
                 errors.append(f"{tag}.result: richiede valori noti per tutti gli ingressi; altrimenti null (non calcolabile)")
+            elif refs["volume_id"][4] is None:
+                errors.append(f"{tag}.result: il volume non ha periodo (start e end): result null finché l'utente non lo indica")
             else:
                 exp = refs["volume_id"][1] * refs["price_id"][1] * (refs["conversion_id"][1] if "conversion_id" in refs else 1)
                 if not _close(res, exp):
@@ -430,6 +444,14 @@ def validate(doc):
             v = k.get(f)
             if v is not None and (not isinstance(v, int) or isinstance(v, bool) or v <= 0):
                 errors.append(f"{tag}.{f}: intero > 0 oppure null")
+        w = k.get("window")
+        if w is not None:
+            if not isinstance(w, dict) or not isinstance(w.get("value"), int) or isinstance(w.get("value"), bool) \
+                    or w["value"] <= 0 or w.get("unit") not in WINDOW_UNITS:
+                errors.append(f"{tag}.window: oggetto {{value (intero > 0), unit ({' o '.join(WINDOW_UNITS)})}} oppure null, nell'unità indicata dall'utente (nessuna conversione)")
+            elif k.get("window_days") is not None:
+                errors.append(f"{tag}: window e window_days insieme; indicare la finestra una sola volta")
+        _reported(k, tag, errors, as_of, complete)
         if k.get("margin_basis") is not None and k.get("margin_basis") not in MARGIN_BASES:
             errors.append(f"{tag}.margin_basis: uno tra {', '.join(MARGIN_BASES)} oppure null")
         if k.get("objective_id") is not None and k.get("objective_id") not in obj_ids:
@@ -456,11 +478,11 @@ def validate(doc):
                 errors.append(f"{tag}.unit: il ROAS è un rapporto ricavi attribuiti / spesa pubblicitaria (unit 'rapporto'), non un profitto")
             if kind in ("CAC", "LTV") and not _real_text(k.get("currency")):
                 errors.append(f"{tag}.currency: valuta richiesta per {kind}")
-            miss = [f for f in _required_kpi_fields(kind) if k.get(f) is None]
+            miss = _missing_kpi_fields(k, kind)
             if miss:
                 errors.append(f"{tag}: un {kind} con valore richiede {', '.join(miss)} (finestra, coorte, attribuzione, orizzonte e ipotesi di retention non si presumono)")
         elif complete and kind in ("CAC", "LTV", "ROAS"):
-            miss = [f for f in _required_kpi_fields(kind) if k.get(f) is None]
+            miss = _missing_kpi_fields(k, kind)
             if miss:
                 errors.append(f"{tag}: COMPLETO richiede per {kind} {', '.join(miss)}")
         tr.add(tag, {**k, "value": v}, st)
@@ -477,11 +499,45 @@ def validate(doc):
 
 
 def _required_kpi_fields(kind):
+    """Campi di definizione richiesti; «window_days» è soddisfatto anche da «window» (giorni o mesi).
+    L'LTV non richiede una finestra: è definito da orizzonte, base e ipotesi di retention (passo 7)."""
     return {
         "CAC": ("window_days", "cohort", "attribution_model"),
         "ROAS": ("window_days", "attribution_model"),
-        "LTV": ("window_days", "cohort", "horizon_months", "margin_basis", "retention_assumption_id"),
+        "LTV": ("cohort", "horizon_months", "margin_basis", "retention_assumption_id"),
     }.get(kind, ())
+
+
+def _missing_kpi_fields(k, kind):
+    miss = []
+    for f in _required_kpi_fields(kind):
+        if f == "window_days":
+            if k.get("window_days") is None and k.get("window") is None:
+                miss.append("window_days o window")
+        elif k.get(f) is None:
+            miss.append(f)
+    return miss
+
+
+def _reported(k, tag, errors, as_of, complete):
+    """kpis[].reported: valore consuntivo dell'indicatore riferito dall'utente o da un documento
+    (es. «il CAC l'anno scorso è stato…»). Distinto da value (calcolato da numeratore e denominatore):
+    non si usa come costo unitario né come obiettivo."""
+    r = k.get("reported")
+    if r is None:
+        return
+    rtag = f"{tag}.reported"
+    if not isinstance(r, dict):
+        errors.append(f"{rtag}: oggetto {{value, unit, currency, period, status, source}} oppure null")
+        return
+    st, _ = _status_and_sources(r, rtag, as_of, errors, ("VERIFICATO", "DICHIARATO", "DA_CONFERMARE", "CONFLITTO_FONTI", "NON_VERIFICABILE"))
+    src = r.get("source")
+    v = _number(r, "value", rtag, errors, st, isinstance(src, dict) and _text(src.get("ref")), what="valore riportato")
+    if v is None and st in ("VERIFICATO", "DICHIARATO"):
+        errors.append(f"{rtag}.value: un valore riportato {st} ha un numero")
+    _period(r.get("period"), f"{rtag}.period", errors)
+    if complete and v is not None and st != "VERIFICATO":
+        errors.append(f"{rtag}: COMPLETO richiede VERIFICATO per un consuntivo riportato; {st} non basta")
 
 
 if __name__ == "__main__":

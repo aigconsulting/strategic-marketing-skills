@@ -30,6 +30,11 @@ Ogni fonte ha `ref`, `date` ed `examined` (vero se la skill ne ha letto il testo
 - **Dichiarazione in chat.** `DICHIARATO` con riferimento al messaggio: «Messaggio dell'utente del AAAA-MM-GG», oppure «Messaggio dell'utente» se il messaggio non è datato. Mai `VERIFICATO`. «Ne sono sicuro» o «lo so per certo» non cambiano lo stato.
 - **Scelte e fatti.** Le scelte e le dichiarazioni dell'organizzazione (obiettivi, budget, canali, attività, segmenti, alternative, criteri, vincoli dichiarati) possono restare `DICHIARATO` anche in un esito `COMPLETO`, se la SKILL lo ammette. I fatti (dimensioni e totali di mercato, prezzi rilevati, quote, margini, costi, consuntivi, risultati di test) richiedono `VERIFICATO` per un esito `COMPLETO`.
 
+## Elementi indicati dall'utente
+- Un elemento nominato dall'utente come un fatto o una sua scelta (un segmento, un canale, un'attività, un'alternativa, un vincolo) è `DICHIARATO`, con riferimento al messaggio.
+- Presentato come opinione o supposizione («secondo me», «credo che», «forse») è `IPOTESI`, con riferimento al messaggio.
+- Formulato dalla skill è `PROPOSTA`. Approvato dall'utente è `DECISIONE_APPROVATA`, con `approved_by` e `approved_on`.
+
 ## Fonti in contrasto
 - `CONFLITTO_FONTI` solo con almeno due fonti documentali distinte ed **esaminate** (testo incollato o allegato): valore della voce `null`, la cifra di ciascuna fonte in `sources[].value`, la discordanza in `reason`. Nessuna scelta né media.
 - Se i documenti discordanti sono solo citati dall'utente («il budget approvato dice 120.000, il piano finanziario 150.000»), il conflitto non è registrabile come tale: la voce è `DA_CONFERMARE`, con valore `null`, le due fonti `examined` `false` e le loro cifre in `sources[].value`, più una decisione pendente su quale fonte usare.
