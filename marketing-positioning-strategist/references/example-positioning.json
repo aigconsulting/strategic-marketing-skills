@@ -21,7 +21,12 @@
       "id": "SEG-02",
       "name": "Ristoranti che cercano ingredienti pronti",
       "status": "IPOTESI",
-      "source": null,
+      "source": {
+        "ref": "Messaggio dell'utente del 2026-03-01: segmento indicato come possibilità («forse anche i ristoranti»)",
+        "type": "dichiarazione_utente",
+        "date": "2026-03-01",
+        "examined": false
+      },
       "sources": null,
       "reason": null
     }
@@ -231,5 +236,8 @@
   "pending_decisions": [
     {"id": "DEC-01", "text": "L'utente decide se approvare una delle due opzioni di posizionamento", "status": "DA_CONFERMARE"},
     {"id": "DEC-02", "text": "L'utente fornisce il documento di tracciabilità per l'esame", "status": "DA_CONFERMARE"}
-  ]
+  ],
+  "refused_requests": [],
+  "questions": [],
+  "missing_sources": []
 }

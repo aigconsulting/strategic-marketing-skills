@@ -34,7 +34,7 @@
         {
           "id": "EVD-02",
           "dimension": "canali",
-          "value": "GDO e vendita online",
+          "value": null,
           "unit": null,
           "currency": null,
           "period": null,
@@ -47,9 +47,9 @@
               "examined": true
             },
             {
-              "ref": "Rapporto di settore demo (sintetico)",
+              "ref": "Rapporto di settore demo (sintetico), testo incollato dall'utente",
               "date": "2025-11-01",
-              "examined": false
+              "examined": true
             }
           ],
           "reason": "Il sito indica solo GDO, il rapporto indica anche online"
@@ -126,5 +126,8 @@
       "text": "Stabilire quali fonti di canale usare per Marca Alfa",
       "status": "DA_CONFERMARE"
     }
-  ]
+  ],
+  "refused_requests": [],
+  "questions": [],
+  "missing_sources": []
 }

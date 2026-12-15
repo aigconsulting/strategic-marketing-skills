@@ -211,7 +211,11 @@ class ValidateCommercialPlan(unittest.TestCase):
         self.bad(a, "rapporto con unit 'rapporto'")
         a = sample(); get(a, "inputs", "MTR-05")["currency"] = None
         self.bad(a, "valuta richiesta per prezzo")
-        a = sample(); get(a, "inputs", "MTR-01")["period"] = None
+        a = sample(); get(a, "inputs", "MTR-04")["period"] = None
+        self.bad(a, "il volume non ha periodo")  # tema 5: volume senza periodo ammesso, ma lo scenario resta null
+        a["revenue_model"]["result"] = None
+        self.assertEqual(validate(a), [])
+        a = make_complete(sample()); get(a, "inputs", "MTR-01")["period"] = None
         self.bad(a, "volume con valore richiede period")
         a = sample(); get(a, "inputs", "MTR-01")["kind"] = "ricavo"
         self.bad(a, "kind: uno tra")
@@ -258,7 +262,7 @@ class ValidateCommercialPlan(unittest.TestCase):
         a = sample(); get(a, "kpis", "KPI-02")["causal_claim"] = True
         self.bad(a, "non è presunta causale")
         a = sample(); get(a, "kpis", "KPI-02")["kind"] = "ROAS"
-        self.bad(a, "richiede window_days, attribution_model")
+        self.bad(a, "richiede window_days o window, attribution_model")
         a = sample(); k = get(a, "kpis", "KPI-02"); k.update(kind="ROAS", window_days=30, attribution_model="Ultimo contatto", unit="euro")
         self.bad(a, "non un profitto")
         k["unit"] = "rapporto"
@@ -318,7 +322,7 @@ class ValidateCommercialPlan(unittest.TestCase):
         a = sample(); a["outcome"] = "FATTO"
         self.bad(a, "outcome: uno tra")
         a = sample(); a["outcome"] = "BLOCCATO_DA_DATI"
-        self.bad(a, "senza elementi registrati")
+        self.bad(a, "un esito BLOCCATO_* è incompatibile")
         a = sample(); a["outcome"] = "BLOCCATO_DA_FONTI"
         self.bad(a, "incompatibile con dati VERIFICATI")
         a = sample()
@@ -329,13 +333,15 @@ class ValidateCommercialPlan(unittest.TestCase):
         a["outcome"] = "BLOCCATO_DA_DATI"
         self.assertEqual(validate(a), [])
         a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.bad(a, "BLOCCATO_DA_FONTI richiede almeno una fonte necessaria")
+        a["missing_sources"] = [{"ref": "Rapporto di settore citato dall'utente", "cited": True}]
         self.assertEqual(validate(a), [])
         a["outcome"] = "PARZIALE"
         self.bad(a, "almeno un elemento registrato")
         a = sample(); a["context"]["subject"] = None
         self.assertEqual(validate(a), [])
         get(a, "budget_items", "BUD-01").update(status="VERIFICATO", source=dict(DOC))
-        self.bad(a, "context.subject")
+        self.assertEqual(validate(a), [])  # campo non fornito: null anche con dati esaminati, esito non COMPLETO
 
     def test_complete_requires_everything(self):
         a = make_complete(sample()); a["context"]["period"] = None
@@ -390,6 +396,84 @@ class ValidateCommercialPlan(unittest.TestCase):
 
     def test_root_must_be_object(self):
         self.assertEqual(validate([]), ["radice: deve essere un oggetto"])
+
+
+class Theme5(unittest.TestCase):
+    """Tema 3 e 5: finestre in mesi, LTV senza finestra, dati storici, consuntivi riportati, ipotesi numeriche."""
+
+    def bad(self, doc, fragment):
+        errs = validate(doc)
+        self.assertTrue(any(fragment in e for e in errs), f"{fragment!r} non trovato in {errs}")
+
+    def test_window_in_months(self):
+        a = make_complete(sample()); k = get(a, "kpis", "KPI-01")
+        k["window_days"] = None; k["window"] = {"value": 12, "unit": "mesi"}
+        self.assertEqual(validate(a), [])
+        k["window"] = {"value": 12, "unit": "anni"}
+        self.bad(a, "KPI-01.window")
+        k["window"] = {"value": 12, "unit": "mesi"}; k["window_days"] = 365
+        self.bad(a, "window e window_days insieme")
+
+    def test_ltv_needs_no_window(self):
+        a = sample(); k = get(a, "kpis", "KPI-02")
+        k.update(kind="LTV", unit="euro", currency="EUR", cohort="Coorte 2027", horizon_months=36,
+                 margin_basis="margine", retention_assumption_id="IPO-01")
+        self.assertEqual(validate(a), [])
+
+    def test_historical_input_outside_plan(self):
+        a = sample()
+        a["inputs"].append({"id": "MTR-07", "kind": "volume", "name": "Nuovi clienti acquisiti nell'anno precedente",
+                            "value": 4200, "unit": "persone", "currency": None, "historical": True,
+                            "period": {"start": "2026-01", "end": "2026-12"}, "status": "DICHIARATO",
+                            "source": dict(MSG), "sources": None, "reason": None})
+        self.assertEqual(validate(a), [])
+        a["inputs"][-1]["historical"] = False
+        self.bad(a, "fuori dal periodo del piano")
+        a["inputs"][-1]["historical"] = True; a["inputs"][-1]["status"] = "IPOTESI"
+        self.bad(a, "un dato storico (historical true) è un fatto")
+
+    def test_complete_needs_verified_facts(self):
+        a = make_complete(sample())
+        a["inputs"].append({"id": "MTR-07", "kind": "margine", "name": "Margine lordo medio per cliente",
+                            "value": 18, "unit": "EUR/cliente/anno", "currency": "EUR",
+                            "period": None, "status": "DICHIARATO", "source": dict(MSG), "sources": None, "reason": None})
+        self.bad(a, "COMPLETO richiede VERIFICATO per un fatto")
+        a["inputs"][-1]["status"] = "VERIFICATO"
+        a["inputs"][-1]["source"] = {"ref": "Consuntivo vendite, testo incollato dall'utente", "type": "documento",
+                                     "date": "2026-02-28", "examined": True}
+        self.assertEqual(validate(a), [])
+
+    def test_reported_kpi_value(self):
+        a = sample(); k = get(a, "kpis", "KPI-01")
+        k["reported"] = {"value": 35, "unit": "EUR/cliente", "currency": "EUR", "period": None,
+                         "status": "DICHIARATO", "source": dict(MSG), "reason": None}
+        self.assertEqual(validate(a), [])
+        k["reported"]["source"] = None
+        self.bad(a, "KPI-01.reported")
+        k["reported"]["source"] = dict(MSG); k["reported"]["status"] = "PROPOSTA"
+        self.bad(a, "KPI-01.reported")
+        a = make_complete(sample())
+        get(a, "kpis", "KPI-01")["reported"] = {"value": 35, "unit": "EUR/cliente", "currency": "EUR", "period": None,
+                                                "status": "DICHIARATO", "source": dict(MSG), "reason": None}
+        self.bad(a, "COMPLETO richiede VERIFICATO per un consuntivo riportato")
+
+    def test_numeric_assumption(self):
+        a = sample(); ip = get(a, "assumptions", "IPO-01")
+        ip.update(value=0.6, unit="rapporto", status="DICHIARATO", source=dict(MSG))
+        self.assertEqual(validate(a), [])
+        ip["source"] = None
+        self.bad(a, "IPO-01.source.ref")
+        ip["source"] = dict(MSG); ip["status"] = "PROPOSTA"
+        self.bad(a, "mai formulato dall'agente")
+
+    def test_declared_zero_denominator(self):
+        a = sample(); k = get(a, "kpis", "KPI-02")
+        k.update(kind="ROAS", unit="rapporto", window_days=30, attribution_model="Ultimo clic", numerator_value=None,
+                 denominator_value=0, value=None, status="NON_APPLICABILE",
+                 reason="Vendite dirette senza spesa pubblicitaria (dichiarato dall'utente)")
+        self.assertEqual(validate(a), [])
+        k["value"] = 0
+        self.bad(a, "numero > 0 oppure null")
 
 
 if __name__ == "__main__":

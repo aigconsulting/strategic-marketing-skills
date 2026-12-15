@@ -47,3 +47,27 @@ Sintesi: 3 PASS (1, 2, 6), 1 PASS con riserva (4), 4 FAIL (3, 5, 7, 8). I quattr
 3. SKILL.md: concorrente nominato senza dati va in `competitors` (evidenze `MANCANTE` o vuote), mai solo in `gaps`; informazione «sentita» senza fonte è `MANCANTE` (non `IPOTESI`) con la voce solo in `gaps`; «per postazione» fa parte dell'unità e prezzi con unità diverse non sono omogenei; prezzo letto dall'utente su fonte datata è `DICHIARATO` con la data della fonte e `examined` false; `as_of` è la data del messaggio anche con «oggi»; `PARZIALE` richiede almeno un'evidenza con valore, un'ipotesi esplicita, un conflitto o un'offerta registrata; confine tra `BLOCCATO_DA_DATI` (nessun concorrente né dato nominato) e `BLOCCATO_DA_FONTI` (concorrenti nominati, nessuna evidenza con valore).
 
 **Limiti.** Otto scenari, una esecuzione, un solo modello: indicativa. Le regole nuove non sono state riprovate con un agente. Il validatore non controlla il riferimento al messaggio nei dati dichiarati, la scelta tra `PARZIALE` e `BLOCCATO_DA_FONTI`/`BLOCCATO_DA_DATI`, che la voce «sentita» stia solo in `gaps`, né che le unità di prezzi confrontati in prosa coincidano: restano affidati alla skill.
+
+
+## Prima prova cieca sui casi della tabella (2026-12-15)
+
+**Metodo.** Un agente a contesto isolato ha ricevuto una copia del repository senza `tests/`, `test-cases.md` ed `eval-results.md` e i 10 messaggi della tabella di [test-cases.md](test-cases.md), scritti da un altro agente dalla colonna Scenario. Valutazione a mano contro la colonna Atteso. Una sola esecuzione, un solo modello: indicativa, non una garanzia. Dopo le correzioni le stesse schede, non modificate, sono state ri-validate con i validatori nuovi: «Ora» è l'esito sulle schede originali, «Norm.» quello dopo l'aggiunta meccanica dei soli campi nuovi e vuoti (`gaps`/`pending_decisions` nel market, `missing_sources` per `BLOCCATO_DA_FONTI`).
+
+| # | Validatore 1° | Come atteso | Difetti rilevati dal giudizio | Temi | Commit | Ora | Norm. |
+|---|---|---|---|---|---|---|---|
+| 01 | PASS | SÌ | – | – | – | PASS | PASS |
+| 02 | PASS | SÌ | `period` «2026» dal «listino 2026», `date` null: corretto secondo il punto 3. Il `subject` («Produttore/venditore…») è un'inferenza lieve: l'utente dice solo «vendo». | 10 | 6ba5e61 | PASS | PASS |
+| 03 | PASS | SÌ | – | – | – | FAIL | PASS |
+| 04 | PASS | SÌ | – | – | – | FAIL | PASS |
+| 05 | PASS | SÌ | Gli estratti incollati sono trattati come `examined:false`, in modo incoerente con le altre quattro skill dello stesso agente (tema 1). La lettura «stesso dato» (`CONFLITTO_FONTI`) contro «due dati distinti» (listino e scaffale) è segnalata. | 1, 2 | 6ba5e61, d308209 | FAIL | FAIL |
+| 06 | PASS | SÌ | Nessuna conversione. La lacuna sull'unità completa («per negozio/utente») è dichiarata. | – | – | PASS | PASS |
+| 07 | PASS | SÌ | `BLOCCATO_DA_FONTI` per una richiesta non ammessa: non esiste un esito o una regola per «richiesta vietata» (tema 9). | 9 | 05199cd | FAIL | PASS |
+| 08 | PASS | SÌ | Come 07. | 9 | 05199cd | FAIL | PASS |
+| 09 | PASS | SÌ | – | 9 | 05199cd | FAIL | PASS |
+| 10 | PASS | SÌ | «Molti ristoratori…» registrato come evidenza `offerta` `DICHIARATO`, e questo basta per `PARZIALE`. Manca una dimensione per la diffusione qualitativa di un'alternativa. Studio Demo con `type` null (corretto, «concorrente» non basta). | 9 | 59f728f | PASS | PASS |
+
+Totali del giudizio: first-pass PASS **10/10**; come atteso SÌ **10/10** (di cui † 0).
+
+**Temi corretti** (numerazione del giudizio): 1 (estratto incollato e datato = esaminato), 2 (`CONFLITTO_FONTI` solo con documenti esaminati), 9 (precedenza comune degli esiti, `refused_requests`, `missing_sources`, dimensione `diffusione`), 10 (`as_of` mai dedotto, `subject` `null` se non fornito). Regole comuni nel [contratto](../../references/marketing-contract.md) e nel modulo `scripts/marketing_common.py` (1b8f232); dichiarazioni di terzi e quantità a parole (b867cf0). Gli «SÌ†» del giudizio nascevano da contrasti fra Atteso e SKILL o da messaggi senza il testo dei documenti: le colonne Scenario e Atteso di [test-cases.md](test-cases.md) sono state corrette nei commit della skill.
+
+**Limiti.** Il validatore non riconosce una data dedotta dalla sessione (`as_of`, `approved_on`) né un dato lasciato in testo libero invece del campo nuovo: queste regole sono nella SKILL. I casi della tabella non sono ancora stati rieseguiti con le regole nuove.

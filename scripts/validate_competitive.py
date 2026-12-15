@@ -8,20 +8,18 @@ solo con fonte, prezzi eterogenei ammessi se separati (nessun confronto né conv
 senza fonte datata della conversione), dato mancante null (mai 0 né segnaposto), COMPLETO
 incompatibile con perimetro ignoto, nessun punteggio di superiorità o vincitore.
 """
-import json
-import math
 import re
+import os
 import sys
-from datetime import date
 
-STATUSES = (
-    "VERIFICATO", "DICHIARATO", "DA_CONFERMARE", "NON_VERIFICABILE", "CONFLITTO_FONTI",
-    "IPOTESI", "PROPOSTA", "DECISIONE_APPROVATA", "MANCANTE", "NON_APPLICABILE",
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from marketing_common import (  # noqa: E402
+    STATUSES, STATUS_LIST, OUTCOMES, PLACEHOLDERS, _PH, _iso, _src_date, _after, _text, _real_text, _num, _run, check_as_of, check_approvals, check_conflict,
+    is_result, common_sections, check_outcome_precedence, cited_unexamined,
 )
-STATUS_LIST = ", ".join(STATUSES)
-OUTCOMES = ("COMPLETO", "PARZIALE", "BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
+
 TYPES = ("diretto", "indiretto", "alternativa")
-DIMENSIONS = ("offerta", "prezzo", "canali", "differenziazione", "limiti", "quota_di_mercato")
+DIMENSIONS = ("offerta", "prezzo", "canali", "differenziazione", "limiti", "quota_di_mercato", "diffusione")
 SOURCED_ONLY = ("prezzo", "quota_di_mercato")
 FORBIDDEN_KEYS = {
     "punteggio", "score", "punteggio_superiorita", "superiority_score", "ranking",
@@ -36,34 +34,6 @@ FLAGGED = ("MANCANTE", "CONFLITTO_FONTI", "NON_VERIFICABILE")
 CMP_RE = re.compile(r"^CMP-\d{2,}$")
 EVD_RE = re.compile(r"^EVD-\d{2,}$")
 DEC_RE = re.compile(r"^DEC-\d{2,}$")
-
-
-def _iso(v):
-    try:
-        date.fromisoformat(v)
-        return True
-    except (TypeError, ValueError):
-        return False
-
-
-def _text(v):
-    return isinstance(v, str) and v.strip() != ""
-
-
-PLACEHOLDERS = {
-    "n.d.", "nd", "n/d", "n.a.", "na", "n/a", "non indicato", "non indicata", "non noto", "non nota",
-    "non specificato", "non specificata", "non disponibile", "da definire", "da indicare", "tbd",
-    "sconosciuto", "sconosciuta", "ignoto", "ignota", "unknown", "-", "--", "?", "xxx", "null", "none",
-}
-
-
-def _real_text(v):
-    """Testo non vuoto e non un segnaposto (n.d., non indicato...): per i campi del perimetro."""
-    return _text(v) and v.strip().lower().rstrip(".") not in {p.rstrip(".") for p in PLACEHOLDERS}
-
-
-def _num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
 def _walk(node, path, errors):
@@ -117,12 +87,7 @@ def _evidence(ev, tag, ctx, errors):
         errors.append(f"{tag}.source: VERIFICATO richiede fonte esaminata e datata")
     if status in ("VERIFICATO", "DICHIARATO") and not has_ref:
         errors.append(f"{tag}.source.ref: riferimento alla fonte richiesto per uno stato {status}; senza fonte identificabile usare IPOTESI (stati ammessi: {STATUS_LIST})")
-    if status == "CONFLITTO_FONTI":
-        if not isinstance(sources, list) or sum(
-                1 for s in sources if isinstance(s, dict) and _text(s.get("ref"))) < 2:
-            errors.append(f"{tag}.sources: CONFLITTO_FONTI richiede almeno due fonti con ref")
-        if not _text(ev.get("reason")):
-            errors.append(f"{tag}.reason: richiesto per CONFLITTO_FONTI (descrivere la discordanza)")
+    check_conflict(ev, tag, errors)
     if isinstance(sources, list):
         for j, s in enumerate(sources):
             if not isinstance(s, dict) or not _text(s.get("ref")):
@@ -153,6 +118,13 @@ def _evidence(ev, tag, ctx, errors):
                 errors.append(f"{tag}: {dim} solo con fonte identificabile, non stimato né inventato")
             if dim == "quota_di_mercato" and _num(value) and value > 1:
                 errors.append(f"{tag}.value: quota tra 0 e 1")
+    if dim == "diffusione" and value is not None:
+        # diffusione qualitativa di un concorrente o di un'alternativa («molti ristoratori fanno da sé»): solo testo,
+        # mai una cifra o una quota; detta dall'utente è DICHIARATO con riferimento, supposta è IPOTESI
+        if not isinstance(value, str):
+            errors.append(f"{tag}.value: diffusione è una descrizione qualitativa (testo); una cifra va in quota_di_mercato con fonte")
+        if status not in ("VERIFICATO", "DICHIARATO", "IPOTESI", "DA_CONFERMARE"):
+            errors.append(f"{tag}: diffusione con stato VERIFICATO, DICHIARATO, IPOTESI o DA_CONFERMARE")
     if dim == "prezzo" and _num(value):
         if not (_text(ev.get("unit")) and _text(ev.get("currency"))):
             errors.append(f"{tag}: un prezzo richiede unit e currency")
@@ -174,26 +146,6 @@ def _evidence(ev, tag, ctx, errors):
                 errors.append(f"{tag}.conversion.rate_source.date: successiva alla data di riferimento {as_of}")
 
 
-def _examined_data(doc):
-    """True se una evidenza ha stato VERIFICATO o ha una fonte esaminata (soggetto e categoria diventano obbligatori)."""
-    evs = []
-    for c in doc.get("competitors") or []:
-        if isinstance(c, dict) and isinstance(c.get("evidence"), list):
-            evs += c["evidence"]
-    own = doc.get("own_offer")
-    if isinstance(own, dict) and isinstance(own.get("evidence"), list):
-        evs += own["evidence"]
-    for e in evs:
-        if not isinstance(e, dict):
-            continue
-        if e.get("status") == "VERIFICATO":
-            return True
-        srcs = [e.get("source")] + (e.get("sources") if isinstance(e.get("sources"), list) else [])
-        if any(isinstance(x, dict) and x.get("examined") is True for x in srcs):
-            return True
-    return False
-
-
 def validate(doc):
     errors = []
     if not isinstance(doc, dict):
@@ -207,19 +159,14 @@ def validate(doc):
     outcome = doc.get("outcome")
     comps = doc.get("competitors")
     blocked = outcome in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
-    # subject e category possono essere null (mai un segnaposto di testo) se la scheda non e' COMPLETO
-    # e: (a) e' bloccata e senza concorrenti, oppure (b) registra concorrenti nominati (con o senza dati
-    # dichiarati dall'utente), purche' nessun dato sia VERIFICATO o tratto da una fonte esaminata
-    # (solo DICHIARATO/IPOTESI/MANCANTE e simili, riferiti al messaggio dell'utente)
-    named = isinstance(comps, list) and bool(comps)
-    nullable_core = outcome in OUTCOMES and outcome != "COMPLETO" and (
-        (blocked and isinstance(comps, list) and not comps) or (named and not _examined_data(doc)))
+    # subject e category non forniti restano null (mai un segnaposto di testo): ammesso se la scheda
+    # non è COMPLETO
     for f in ("subject", "category"):
         v = ctx.get(f)
-        if v is None and nullable_core:
+        if v is None and outcome != "COMPLETO":
             continue
         if v is None:
-            errors.append(f"context.{f}: richiesto (null solo con esito non COMPLETO e: bloccata senza concorrenti, oppure dati tutti DICHIARATO/IPOTESI/MANCANTE riferiti al messaggio dell'utente, nessun VERIFICATO né fonte esaminata)")
+            errors.append(f"context.{f}: richiesto con esito COMPLETO (null solo se non fornito, con esito non COMPLETO)")
         elif not _real_text(v):
             errors.append(f"context.{f}: testo non vuoto richiesto (mai un segnaposto)")
     unknown_scope = False
@@ -231,8 +178,7 @@ def validate(doc):
             errors.append(f"context.{f}: testo oppure null se non fornito (non un segnaposto)")
     if unknown_scope and outcome == "COMPLETO":
         errors.append("context: geography, segment o period null (perimetro ignoto) incompatibile con esito COMPLETO")
-    if not _iso(ctx.get("as_of")):
-        errors.append("context.as_of: data ISO richiesta")
+    check_as_of(ctx, errors, outcome == "COMPLETO")
 
     if outcome not in OUTCOMES:
         errors.append(f"outcome: uno tra {', '.join(OUTCOMES)}")
@@ -311,27 +257,14 @@ def validate(doc):
             continue
         if d.get("status") not in STATUSES:
             errors.append(f"{d['id']}.status: fuori dal vocabolario; stati ammessi: {STATUS_LIST}")
-        if d.get("status") == "DECISIONE_APPROVATA" and not (_text(d.get("approved_by")) and _iso(d.get("approved_on"))):
-            errors.append(f"{d['id']}: DECISIONE_APPROVATA richiede approved_by e approved_on (data ISO)")
+    check_approvals(doc, errors, outcome == "COMPLETO")
+    evs = [e for c in comps if isinstance(c, dict) and isinstance(c.get("evidence"), list) for e in c["evidence"]]
+    if isinstance(own, dict) and isinstance(own.get("evidence"), list):
+        evs += own["evidence"]
+    _n_ref, n_ms = common_sections(doc, errors)
+    check_outcome_precedence(doc, errors, any(is_result(e) for e in evs), n_ms > 0 or cited_unexamined(doc))
     return errors
 
 
-def main(argv):
-    if len(argv) != 2:
-        print("uso: validate_competitive.py <scheda.json>", file=sys.stderr)
-        return 2
-    try:
-        with open(argv[1], encoding="utf-8") as fh:
-            doc = json.load(fh)
-    except (OSError, json.JSONDecodeError) as exc:
-        print(f"FAIL: {exc}")
-        return 1
-    errors = validate(doc)
-    for e in errors:
-        print("ERRORE:", e)
-    print("PASS" if not errors else f"FAIL: {len(errors)} errori")
-    return 1 if errors else 0
-
-
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(_run(validate, sys.argv, "validate_competitive.py"))

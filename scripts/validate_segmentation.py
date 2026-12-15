@@ -13,21 +13,19 @@ con dati con valore o fonti in conflitto, COMPLETO incompatibile con perimetro o
 ignoto, dati MANCANTE/DA_CONFERMARE, ipotesi o fonti non esaminate, nessun punteggio,
 ranking o previsione garantita.
 """
-import json
-import math
 import re
+import os
 import sys
-from datetime import date
 
-STATUSES = (
-    "VERIFICATO", "DICHIARATO", "DA_CONFERMARE", "NON_VERIFICABILE", "CONFLITTO_FONTI",
-    "IPOTESI", "PROPOSTA", "DECISIONE_APPROVATA", "MANCANTE", "NON_APPLICABILE",
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from marketing_common import (  # noqa: E402
+    STATUSES, STATUS_LIST, OUTCOMES, PLACEHOLDERS, _PH, _iso, _src_date, _after, _text, _real_text, _num, _run, check_as_of, check_approvals, check_conflict,
+    is_result, common_sections, check_outcome_precedence, cited_unexamined,
 )
-STATUS_LIST = ", ".join(STATUSES)
-OUTCOMES = ("COMPLETO", "PARZIALE", "BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
+
 CRITERION_TYPES = (
     "geografico", "demografico", "firmografico", "comportamentale", "bisogni", "canale", "valore",
-    "tecnico", "uso",
+    "tecnico", "uso", "tipo_acquirente",
 )
 CRITERION_STATUSES = ("PROPOSTA", "DECISIONE_APPROVATA", "DA_CONFERMARE")
 CHAR_DIMENSIONS = ("profilo", "comportamento", "canali", "disponibilita_a_pagare", "accessibilita", "attrattivita")
@@ -51,49 +49,6 @@ SEG_RE = re.compile(r"^SEG-\d{2,}$")
 CRT_RE = re.compile(r"^CRT-\d{2,}$")
 EVD_RE = re.compile(r"^EVD-\d{2,}$")
 DEC_RE = re.compile(r"^DEC-\d{2,}$")
-PLACEHOLDERS = {
-    "n.d.", "nd", "n/d", "n.a.", "na", "n/a", "non indicato", "non indicata", "non noto", "non nota",
-    "non specificato", "non specificata", "non disponibile", "da definire", "da indicare", "tbd",
-    "sconosciuto", "sconosciuta", "ignoto", "ignota", "unknown", "-", "--", "?", "xxx", "null", "none",
-}
-_PH = {p.rstrip(".") for p in PLACEHOLDERS}
-
-
-def _iso(v):
-    try:
-        date.fromisoformat(v)
-        return True
-    except (TypeError, ValueError):
-        return False
-
-
-def _src_date(v):
-    """Data di una fonte: ISO completa (YYYY-MM-DD) oppure mensile (YYYY-MM)."""
-    if _iso(v):
-        return True
-    if isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}", v):
-        return _iso(v + "-01")
-    return False
-
-
-def _after(d, as_of):
-    """True se la data della fonte (anche mensile) è successiva alla data di riferimento."""
-    full = d + "-01" if len(d) == 7 else d
-    return full > as_of
-
-
-def _text(v):
-    return isinstance(v, str) and v.strip() != ""
-
-
-def _real_text(v):
-    return _text(v) and v.strip().lower().rstrip(".") not in _PH
-
-
-def _num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-
-
 def _walk(node, path, errors):
     if isinstance(node, dict):
         for k, v in node.items():
@@ -142,18 +97,9 @@ def _status_and_sources(obj, tag, as_of, errors):
                 _check_source(s, f"{tag}.sources[{j}]", as_of, errors, False)
     elif sources is not None:
         errors.append(f"{tag}.sources: elenco oppure null")
-    if status == "CONFLITTO_FONTI":
-        if not isinstance(sources, list) or sum(
-                1 for s in sources if isinstance(s, dict) and _text(s.get("ref"))) < 2:
-            errors.append(f"{tag}.sources: CONFLITTO_FONTI richiede almeno due fonti documentali distinte con ref")
-        elif len({s["ref"].strip().lower() for s in sources if isinstance(s, dict) and _text(s.get("ref"))}) < 2:
-            errors.append(f"{tag}.sources: CONFLITTO_FONTI richiede fonti distinte (ref diversi)")
-        if not _text(obj.get("reason")):
-            errors.append(f"{tag}.reason: richiesto per CONFLITTO_FONTI (descrivere la discordanza)")
+    check_conflict(obj, tag, errors)
     if status in ("MANCANTE", "NON_VERIFICABILE") and not _text(obj.get("reason")):
         errors.append(f"{tag}.reason: motivo richiesto per {status}")
-    if status == "DECISIONE_APPROVATA" and not (_text(obj.get("approved_by")) and _iso(obj.get("approved_on"))):
-        errors.append(f"{tag}: DECISIONE_APPROVATA richiede approved_by e approved_on (data ISO)")
     return status, has_ref or (isinstance(sources, list) and bool(sources))
 
 
@@ -220,6 +166,34 @@ def _evidence(ev, tag, dims, ctx, errors):
     return status
 
 
+def _excluded(s, tag, cids, crit_ids, as_of, errors):
+    """excluded_criteria: criteri che l'utente dichiara non applicabili a un segmento (NON_APPLICABILE con motivo
+    e riferimento a chi l'ha deciso). Una non applicazione decisa non è una lacuna e non impedisce COMPLETO."""
+    ex = s.get("excluded_criteria", [])
+    if not isinstance(ex, list):
+        errors.append(f"{tag}.excluded_criteria: elenco (anche vuoto)")
+        return
+    for j, e in enumerate(ex):
+        etag = f"{tag}.excluded_criteria[{j}]"
+        if not isinstance(e, dict):
+            errors.append(f"{etag}: oggetto con criterion_id, status, reason, source")
+            continue
+        cid = e.get("criterion_id")
+        if cid not in crit_ids:
+            errors.append(f"{etag}.criterion_id: {cid!r} non è un criterio dichiarato in criteria")
+        elif cid in cids:
+            errors.append(f"{etag}.criterion_id: {cid} è anche fra i criteri che definiscono il segmento")
+        if e.get("status") != "NON_APPLICABILE":
+            errors.append(f"{etag}.status: NON_APPLICABILE (criterio che non si applica al segmento)")
+        if not _real_text(e.get("reason")):
+            errors.append(f"{etag}.reason: motivo richiesto (perché il criterio non si applica)")
+        src = e.get("source")
+        if not (isinstance(src, dict) and _text(src.get("ref"))):
+            errors.append(f"{etag}.source.ref: riferimento a chi ha deciso la non applicazione (messaggio dell'utente)")
+        else:
+            _check_source(src, f"{etag}.source", as_of, errors, False)
+
+
 def _all_items(doc):
     items = []
     if isinstance(doc.get("market_total"), dict):
@@ -230,6 +204,8 @@ def _all_items(doc):
         items.append(s)
         if isinstance(s.get("size"), dict):
             items.append(s["size"])
+        if isinstance(s.get("excluded_criteria"), list):
+            items += [e for e in s["excluded_criteria"] if isinstance(e, dict)]
         for k in ("characteristics", "needs"):
             if isinstance(s.get(k), list):
                 items += [e for e in s[k] if isinstance(e, dict)]
@@ -237,32 +213,9 @@ def _all_items(doc):
 
 
 def _has_result(doc):
-    """Un risultato registrato: dato VERIFICATO, valore con fonte o conflitto fra fonti."""
-    return any(e.get("status") in ("VERIFICATO", "CONFLITTO_FONTI") or e.get("value") is not None
-               for e in _all_items(doc))
-
-
-def _examined_data(doc):
-    items = []
-    if isinstance(doc.get("market_total"), dict):
-        items.append(doc["market_total"])
-    for s in doc.get("segments") or []:
-        if not isinstance(s, dict):
-            continue
-        items.append(s)
-        for k in ("size",):
-            if isinstance(s.get(k), dict):
-                items.append(s[k])
-        for k in ("characteristics", "needs"):
-            if isinstance(s.get(k), list):
-                items += [e for e in s[k] if isinstance(e, dict)]
-    for e in items:
-        if e.get("status") == "VERIFICATO":
-            return True
-        srcs = [e.get("source")] + (e.get("sources") if isinstance(e.get("sources"), list) else [])
-        if any(isinstance(x, dict) and x.get("examined") is True for x in srcs):
-            return True
-    return False
+    """Un risultato registrato (contratto comune): segmento o dato VERIFICATO o DICHIARATO, totale di mercato
+    con fonte, conflitto fra fonti esaminate, IPOTESI dell'utente con riferimento al messaggio."""
+    return any(is_result(e) for e in _all_items(doc))
 
 
 def validate(doc):
@@ -279,13 +232,12 @@ def validate(doc):
     segs, crits = doc.get("segments"), doc.get("criteria")
     blocked = outcome in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
     complete = outcome == "COMPLETO"
-    nullable_core = outcome in OUTCOMES and not complete and not _examined_data(doc)
     for f in ("subject", "market"):
         v = ctx.get(f)
-        if v is None and nullable_core:
+        if v is None and not complete:
             continue
         if v is None:
-            errors.append(f"context.{f}: richiesto (null solo con esito non COMPLETO e nessun dato VERIFICATO né fonte esaminata)")
+            errors.append(f"context.{f}: richiesto con esito COMPLETO (null solo se non fornito, con esito non COMPLETO)")
         elif not _real_text(v):
             errors.append(f"context.{f}: testo non vuoto richiesto (mai un segnaposto)")
     unknown_scope = False
@@ -297,9 +249,7 @@ def validate(doc):
             errors.append(f"context.{f}: testo oppure null se non fornito (non un segnaposto)")
     if unknown_scope and complete:
         errors.append("context: geography o period null (perimetro ignoto) incompatibile con esito COMPLETO")
-    if not _iso(ctx.get("as_of")):
-        errors.append("context.as_of: data ISO richiesta")
-    as_of = ctx.get("as_of")
+    as_of = check_as_of(ctx, errors, complete)
 
     if outcome not in OUTCOMES:
         errors.append(f"outcome: uno tra {', '.join(OUTCOMES)}")
@@ -318,10 +268,6 @@ def validate(doc):
         mt = None
     if not segs and not blocked and not (outcome == "PARZIALE" and mt is not None):
         errors.append("segments: elenco non vuoto richiesto (vuoto solo con esito BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI, oppure PARZIALE con market_total presente)")
-    if outcome == "BLOCCATO_DA_DATI" and segs:
-        errors.append("outcome: BLOCCATO_DA_DATI richiede segments vuoto; con segmenti registrati (anche IPOTESI) usare PARZIALE")
-    if blocked and _has_result(doc):
-        errors.append("outcome: un esito BLOCCATO_* è incompatibile con dati VERIFICATI, con valori con fonte o con fonti in conflitto; usare PARZIALE")
     flagged = False
     not_ok = []  # elementi che impediscono COMPLETO (stato fuori da COMPLETE_OK)
     unexamined = False
@@ -356,8 +302,6 @@ def validate(doc):
             errors.append(f"{tag}.observable: i criteri devono essere osservabili (true)")
         if c.get("status") not in CRITERION_STATUSES:
             errors.append(f"{tag}.status: uno tra {', '.join(CRITERION_STATUSES)}")
-        elif c["status"] == "DECISIONE_APPROVATA" and not (_text(c.get("approved_by")) and _iso(c.get("approved_on"))):
-            errors.append(f"{tag}: DECISIONE_APPROVATA richiede approved_by e approved_on (data ISO)")
         if c.get("status") != "DECISIONE_APPROVATA":
             not_ok.append(tag)
         if isinstance(cid, str):
@@ -386,6 +330,7 @@ def validate(doc):
                 errors.append(f"{tag}.criteria_ids: {cid!r} non è un criterio dichiarato in criteria")
         if complete and not cids:
             errors.append(f"{tag}.criteria_ids: COMPLETO richiede almeno un criterio per segmento")
+        _excluded(s, tag, cids, crit_ids, as_of, errors)
         if status in FLAGGED:
             flagged = True
         if status not in COMPLETE_OK:
@@ -439,6 +384,11 @@ def validate(doc):
     if complete:
         if not crits:
             errors.append("criteria: COMPLETO richiede almeno un criterio")
+        units = {s["size"].get("unit") for s in segs if isinstance(s, dict) and isinstance(s.get("size"), dict)
+                 and s["size"].get("value") is not None}
+        if len(units) > 1 and not any(c.get("type") == "tipo_acquirente" and c.get("status") == "DECISIONE_APPROVATA"
+                                      for c in crit_ids.values()):
+            errors.append(f"criteria: segmenti con acquirenti di tipo diverso (unità {', '.join(sorted(map(str, units)))}): COMPLETO richiede un criterio di tipo tipo_acquirente DECISIONE_APPROVATA")
         if flagged:
             errors.append("outcome: esito COMPLETO incompatibile con dati MANCANTE, DA_CONFERMARE, CONFLITTO_FONTI o NON_VERIFICABILE")
         if unexamined:
@@ -458,27 +408,11 @@ def validate(doc):
             continue
         if d.get("status") not in STATUSES:
             errors.append(f"{d['id']}.status: fuori dal vocabolario; stati ammessi: {STATUS_LIST}")
-        if d.get("status") == "DECISIONE_APPROVATA" and not (_text(d.get("approved_by")) and _iso(d.get("approved_on"))):
-            errors.append(f"{d['id']}: DECISIONE_APPROVATA richiede approved_by e approved_on (data ISO)")
+    check_approvals(doc, errors, complete)
+    _n_ref, n_ms = common_sections(doc, errors)
+    check_outcome_precedence(doc, errors, _has_result(doc), n_ms > 0 or cited_unexamined(doc))
     return errors
 
 
-def main(argv):
-    if len(argv) != 2:
-        print("uso: validate_segmentation.py <scheda.json>", file=sys.stderr)
-        return 2
-    try:
-        with open(argv[1], encoding="utf-8") as fh:
-            doc = json.load(fh)
-    except (OSError, json.JSONDecodeError) as exc:
-        print(f"FAIL: {exc}")
-        return 1
-    errors = validate(doc)
-    for e in errors:
-        print("ERRORE:", e)
-    print("PASS" if not errors else f"FAIL: {len(errors)} errori")
-    return 1 if errors else 0
-
-
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(_run(validate, sys.argv, "validate_segmentation.py"))
