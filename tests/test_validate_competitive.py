@@ -120,13 +120,10 @@ class ValidateCompetitive(unittest.TestCase):
         self.assertEqual(validate(a), [])
         a["outcome"] = "BLOCCATO_DA_FONTI"
         self.assertEqual(validate(a), [])
-        a["outcome"] = "PARZIALE"
-        self.bad(a, "context.subject: richiesto")
-        self.bad(a, "context.category: richiesto")
         a = sample(); a["context"]["subject"] = None
-        self.bad(a, "context.subject: richiesto")
-        a = sample(); a["outcome"] = "BLOCCATO_DA_DATI"; a["outcome_reason"] = "x"; a["context"]["category"] = None
-        self.bad(a, "context.category: richiesto")  # bloccata ma con concorrenti
+        self.assertEqual(validate(a), [])  # tema 10: campo non fornito null con esito non COMPLETO
+        a["outcome"] = "COMPLETO"
+        self.bad(a, "context.subject: richiesto con esito COMPLETO")
         a = sample(); a["competitors"] = []; a["outcome"] = "BLOCCATO_DA_DATI"; a["outcome_reason"] = "x"
         a["context"]["subject"] = "  "
         self.bad(a, "mai un segnaposto")
@@ -164,15 +161,11 @@ class ValidateCompetitive(unittest.TestCase):
         a["competitors"] = [{"id": "CMP-01", "name": "GammaTech", "type": None, "evidence": []}]
         self.assertEqual(validate(a), [])
 
-    def test_null_subject_category_still_rejected_with_examined_data_or_complete(self):
+    def test_null_subject_category_allowed_with_examined_data_but_not_complete(self):
         a = self._declared_only()
         e = next(e for c in a["competitors"] for e in c["evidence"] if e["status"] == "DICHIARATO")
         e["status"] = "VERIFICATO"; e["source"] = {"ref": "Listino", "date": "2026-02-10", "examined": True}
-        self.bad(a, "context.subject: richiesto")
-        a = self._declared_only()
-        e = next(e for c in a["competitors"] for e in c["evidence"] if e["status"] == "DICHIARATO")
-        e["source"]["examined"] = True  # fonte esaminata ma soggetto ignoto: incoerente
-        self.bad(a, "context.category: richiesto")
+        self.assertEqual(validate(a), [])
         a = self._declared_only(); a["outcome"] = "COMPLETO"; a["outcome_reason"] = None
         self.bad(a, "context.subject: richiesto")
         self.bad(a, "perimetro ignoto")

@@ -343,8 +343,6 @@ def validate(doc):
         st = model.get("status")
         if st not in MODEL_STATUSES:
             errors.append(f"{tag}.status: {st!r} non ammesso per uno scenario; stati ammessi: {', '.join(MODEL_STATUSES)} (mai VERIFICATO o DICHIARATO: è un calcolo da ipotesi, non un dato)")
-        if st == "DECISIONE_APPROVATA" and not (_text(model.get("approved_by")) and _iso(model.get("approved_on"))):
-            errors.append(f"{tag}: DECISIONE_APPROVATA richiede approved_by e approved_on (data ISO)")
         if st == "NON_APPLICABILE" and not _text(model.get("reason")):
             errors.append(f"{tag}.reason: motivo richiesto per NON_APPLICABILE")
         aids = model.get("assumption_ids")
@@ -473,6 +471,7 @@ def validate(doc):
     if blocked and tr.has_result:
         errors.append("outcome: un esito BLOCCATO_* è incompatibile con dati VERIFICATI, con valori con fonte o con fonti in conflitto; usare PARZIALE")
     _gaps_and_decisions(doc, errors)
+    check_approvals(doc, errors, complete)
     return errors
 
 

@@ -12,7 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from marketing_common import (  # noqa: E402
-    STATUSES, STATUS_LIST, OUTCOMES, PLACEHOLDERS, _PH, _iso, _src_date, _after, _text, _real_text, _num, _run,
+    STATUSES, STATUS_LIST, OUTCOMES, PLACEHOLDERS, _PH, _iso, _src_date, _after, _text, _real_text, _num, _run, check_as_of,
 )
 
 LEVELS = ("TAM", "SAM", "SOM")
@@ -68,24 +68,23 @@ def validate(doc):
     if not isinstance(ctx, dict):
         errors.append("context: mancante")
         ctx = {}
+    complete = doc.get("outcome") == "COMPLETO"
     ests = doc.get("estimates")
-    all_null = isinstance(ests, list) and all(
-        isinstance(e, dict) and e.get("value") is None for e in ests)
-    blocked = doc.get("outcome") in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI") and all_null
-    for f in ("subject", "geography", "category", "unit", "currency"):
-        if _text(ctx.get(f)):
-            continue
-        if f in ("unit", "currency") and blocked and ctx.get(f) is None:
-            continue  # nessun valore stimato: unità e valuta ancora ignote, non si inventano
-        errors.append(f"context.{f}: richiesto (perimetro e unità definiti)")
-    for f in ("segment", "period"):
+    has_value = isinstance(ests, list) and any(
+        isinstance(e, dict) and e.get("value") is not None for e in ests)
+    # campi del perimetro non forniti: null (mai un segnaposto), ammesso con esito non COMPLETO;
+    # unità e valuta servono appena una stima ha un valore (non si inventano prima)
+    for f in ("subject", "geography", "category", "segment", "period", "unit", "currency"):
         v = ctx.get(f)
-        if v is not None and not _text(v):
-            errors.append(f"context.{f}: testo oppure null se non fornito (non un segnaposto)")
-        elif v is None and doc.get("outcome") == "COMPLETO":
+        if v is not None:
+            if not _real_text(v):
+                errors.append(f"context.{f}: testo oppure null se non fornito (non un segnaposto)")
+            continue
+        if complete:
             errors.append(f"context.{f}: null incompatibile con esito COMPLETO")
-    if not _iso(ctx.get("as_of")):
-        errors.append("context.as_of: data ISO richiesta")
+        elif f in ("unit", "currency") and has_value:
+            errors.append(f"context.{f}: richiesto quando una stima ha un valore (unità e valuta del perimetro)")
+    check_as_of(ctx, errors, complete)
 
     outcome = doc.get("outcome")
     if outcome not in OUTCOMES:
@@ -130,10 +129,14 @@ def validate(doc):
         sdate = src.get("date") if isinstance(src, dict) else None
         if status in ("VERIFICATO", "DICHIARATO") and not has_ref:
             errors.append(f"{tag}.source: ref richiesto per uno stato {status}; una cifra senza fonte identificabile è IPOTESI")
-        if sdate is not None and not _iso(sdate):
-            errors.append(f"{tag}.source.date: data ISO oppure null se non nota")
+        if sdate is not None and not _src_date(sdate):
+            errors.append(f"{tag}.source.date: data ISO (AAAA-MM-GG) o mensile (AAAA-MM) oppure null se non nota")
+        if isinstance(src, dict) and "examined" in src and not isinstance(src["examined"], bool):
+            errors.append(f"{tag}.source.examined: true o false")
         if status == "VERIFICATO" and sdate is None:
             errors.append(f"{tag}.source.date: richiesta per uno stato VERIFICATO")
+        if status == "VERIFICATO" and not (isinstance(src, dict) and src.get("examined") is True):
+            errors.append(f"{tag}.source.examined: VERIFICATO richiede il testo della fonte esaminato (incollato o allegato, examined true); una fonte citata e non fornita resta DICHIARATO")
         assumptions = est.get("assumptions")
         if value is not None and method in ("top_down", "bottom_up"):
             if not isinstance(assumptions, list) or not assumptions:

@@ -246,7 +246,7 @@ class ValidatePositioning(unittest.TestCase):
         a["outcome"] = "PARZIALE"
         self.bad(a, "almeno un elemento registrato")
         a = sample(); a["context"].update(subject=None)
-        self.bad(a, "context.subject")
+        self.assertEqual(validate(a), [])  # campo non fornito: null con esito non COMPLETO
 
     def test_complete_requires_everything(self):
         a = make_complete(sample()); a["context"]["period"] = None

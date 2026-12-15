@@ -174,8 +174,6 @@ def _status_and_sources(obj, tag, as_of, errors, allowed=None):
             errors.append(f"{tag}.reason: richiesto per CONFLITTO_FONTI (descrivere la discordanza)")
     if status in ("MANCANTE", "NON_VERIFICABILE", "NON_APPLICABILE") and not _text(obj.get("reason")):
         errors.append(f"{tag}.reason: motivo richiesto per {status}")
-    if status == "DECISIONE_APPROVATA" and not (_text(obj.get("approved_by")) and _iso(obj.get("approved_on"))):
-        errors.append(f"{tag}: DECISIONE_APPROVATA richiede approved_by e approved_on (data ISO)")
     return status, has_ref or (isinstance(sources, list) and bool(sources))
 
 
@@ -239,29 +237,69 @@ def _gaps_and_decisions(doc, errors):
             continue
         if d.get("status") not in STATUSES:
             errors.append(f"{d['id']}.status: fuori dal vocabolario; stati ammessi: {STATUS_LIST}")
-        if d.get("status") == "DECISIONE_APPROVATA" and not (_text(d.get("approved_by")) and _iso(d.get("approved_on"))):
-            errors.append(f"{d['id']}: DECISIONE_APPROVATA richiede approved_by e approved_on (data ISO)")
 
 
-def _context(doc, errors, complete, examined_data):
-    """Valida il perimetro; restituisce (ctx, scope_ignoto)."""
+def _context(doc, errors, complete, examined_data=None):
+    """Valida soggetto, mercato e data di riferimento; restituisce il contesto.
+
+    Soggetto e mercato non forniti restano null (mai un segnaposto): ammesso con esito non COMPLETO.
+    """
     ctx = doc.get("context")
     if not isinstance(ctx, dict):
         errors.append("context: mancante")
         ctx = {}
-    outcome = doc.get("outcome")
-    nullable_core = outcome in OUTCOMES and not complete and not examined_data
     for f in ("subject", "market"):
         v = ctx.get(f)
-        if v is None and nullable_core:
+        if v is None and not complete:
             continue
         if v is None:
-            errors.append(f"context.{f}: richiesto (null solo con esito non COMPLETO e nessun dato VERIFICATO né documento esaminato)")
+            errors.append(f"context.{f}: richiesto con esito COMPLETO (null solo se non fornito, con esito non COMPLETO)")
         elif not _real_text(v):
             errors.append(f"context.{f}: testo non vuoto richiesto (mai un segnaposto)")
-    if not _iso(ctx.get("as_of")):
-        errors.append("context.as_of: data ISO richiesta (data del messaggio dell'utente)")
+    check_as_of(ctx, errors, complete)
     return ctx
+
+
+def check_as_of(ctx, errors, complete):
+    """as_of: data del messaggio dell'utente (AAAA-MM-GG) oppure null se il messaggio non è datato."""
+    v = ctx.get("as_of")
+    if v is None:
+        if complete:
+            errors.append("context.as_of: null (messaggio non datato) incompatibile con esito COMPLETO")
+        return None
+    if not _iso(v):
+        errors.append("context.as_of: data ISO (AAAA-MM-GG) del messaggio dell'utente oppure null se il messaggio non è datato (mai dedotta né calcolata)")
+        return None
+    return v
+
+
+def check_approvals(doc, errors, complete):
+    """Ogni voce DECISIONE_APPROVATA: approved_by e approved_on (data ISO, oppure null se l'utente non l'ha
+    indicata: mai dedotta). Un'approvazione senza data impedisce l'esito COMPLETO."""
+    undated = []
+
+    def walk(node, path):
+        if isinstance(node, dict):
+            if node.get("status") == "DECISIONE_APPROVATA":
+                tag = node.get("id") if isinstance(node.get("id"), str) else path
+                if not _text(node.get("approved_by")):
+                    errors.append(f"{tag}: DECISIONE_APPROVATA richiede approved_by (chi ha approvato)")
+                d = node.get("approved_on")
+                if d is None:
+                    undated.append(tag)
+                elif not _iso(d):
+                    errors.append(f"{tag}.approved_on: data ISO dell'approvazione oppure null se l'utente non l'ha indicata (mai dedotta)")
+            for k, v in node.items():
+                if path == "$" and k == "refused_requests":
+                    continue
+                walk(v, f"{path}.{k}")
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                walk(v, f"{path}[{i}]")
+
+    walk(doc, "$")
+    if complete and undated:
+        errors.append("outcome: esito COMPLETO incompatibile con approvazioni senza data (approved_on null): " + ", ".join(undated))
 
 
 def _outcome(doc, errors):

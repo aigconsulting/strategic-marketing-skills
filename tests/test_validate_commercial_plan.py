@@ -335,7 +335,7 @@ class ValidateCommercialPlan(unittest.TestCase):
         a = sample(); a["context"]["subject"] = None
         self.assertEqual(validate(a), [])
         get(a, "budget_items", "BUD-01").update(status="VERIFICATO", source=dict(DOC))
-        self.bad(a, "context.subject")
+        self.assertEqual(validate(a), [])  # campo non fornito: null anche con dati esaminati, esito non COMPLETO
 
     def test_complete_requires_everything(self):
         a = make_complete(sample()); a["context"]["period"] = None

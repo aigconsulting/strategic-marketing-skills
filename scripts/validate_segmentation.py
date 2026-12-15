@@ -19,7 +19,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from marketing_common import (  # noqa: E402
-    STATUSES, STATUS_LIST, OUTCOMES, PLACEHOLDERS, _PH, _iso, _src_date, _after, _text, _real_text, _num, _run,
+    STATUSES, STATUS_LIST, OUTCOMES, PLACEHOLDERS, _PH, _iso, _src_date, _after, _text, _real_text, _num, _run, check_as_of, check_approvals,
 )
 
 CRITERION_TYPES = (
@@ -106,8 +106,6 @@ def _status_and_sources(obj, tag, as_of, errors):
             errors.append(f"{tag}.reason: richiesto per CONFLITTO_FONTI (descrivere la discordanza)")
     if status in ("MANCANTE", "NON_VERIFICABILE") and not _text(obj.get("reason")):
         errors.append(f"{tag}.reason: motivo richiesto per {status}")
-    if status == "DECISIONE_APPROVATA" and not (_text(obj.get("approved_by")) and _iso(obj.get("approved_on"))):
-        errors.append(f"{tag}: DECISIONE_APPROVATA richiede approved_by e approved_on (data ISO)")
     return status, has_ref or (isinstance(sources, list) and bool(sources))
 
 
@@ -196,29 +194,6 @@ def _has_result(doc):
                for e in _all_items(doc))
 
 
-def _examined_data(doc):
-    items = []
-    if isinstance(doc.get("market_total"), dict):
-        items.append(doc["market_total"])
-    for s in doc.get("segments") or []:
-        if not isinstance(s, dict):
-            continue
-        items.append(s)
-        for k in ("size",):
-            if isinstance(s.get(k), dict):
-                items.append(s[k])
-        for k in ("characteristics", "needs"):
-            if isinstance(s.get(k), list):
-                items += [e for e in s[k] if isinstance(e, dict)]
-    for e in items:
-        if e.get("status") == "VERIFICATO":
-            return True
-        srcs = [e.get("source")] + (e.get("sources") if isinstance(e.get("sources"), list) else [])
-        if any(isinstance(x, dict) and x.get("examined") is True for x in srcs):
-            return True
-    return False
-
-
 def validate(doc):
     errors = []
     if not isinstance(doc, dict):
@@ -233,13 +208,12 @@ def validate(doc):
     segs, crits = doc.get("segments"), doc.get("criteria")
     blocked = outcome in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
     complete = outcome == "COMPLETO"
-    nullable_core = outcome in OUTCOMES and not complete and not _examined_data(doc)
     for f in ("subject", "market"):
         v = ctx.get(f)
-        if v is None and nullable_core:
+        if v is None and not complete:
             continue
         if v is None:
-            errors.append(f"context.{f}: richiesto (null solo con esito non COMPLETO e nessun dato VERIFICATO né fonte esaminata)")
+            errors.append(f"context.{f}: richiesto con esito COMPLETO (null solo se non fornito, con esito non COMPLETO)")
         elif not _real_text(v):
             errors.append(f"context.{f}: testo non vuoto richiesto (mai un segnaposto)")
     unknown_scope = False
@@ -251,9 +225,7 @@ def validate(doc):
             errors.append(f"context.{f}: testo oppure null se non fornito (non un segnaposto)")
     if unknown_scope and complete:
         errors.append("context: geography o period null (perimetro ignoto) incompatibile con esito COMPLETO")
-    if not _iso(ctx.get("as_of")):
-        errors.append("context.as_of: data ISO richiesta")
-    as_of = ctx.get("as_of")
+    as_of = check_as_of(ctx, errors, complete)
 
     if outcome not in OUTCOMES:
         errors.append(f"outcome: uno tra {', '.join(OUTCOMES)}")
@@ -310,8 +282,6 @@ def validate(doc):
             errors.append(f"{tag}.observable: i criteri devono essere osservabili (true)")
         if c.get("status") not in CRITERION_STATUSES:
             errors.append(f"{tag}.status: uno tra {', '.join(CRITERION_STATUSES)}")
-        elif c["status"] == "DECISIONE_APPROVATA" and not (_text(c.get("approved_by")) and _iso(c.get("approved_on"))):
-            errors.append(f"{tag}: DECISIONE_APPROVATA richiede approved_by e approved_on (data ISO)")
         if c.get("status") != "DECISIONE_APPROVATA":
             not_ok.append(tag)
         if isinstance(cid, str):
@@ -412,8 +382,7 @@ def validate(doc):
             continue
         if d.get("status") not in STATUSES:
             errors.append(f"{d['id']}.status: fuori dal vocabolario; stati ammessi: {STATUS_LIST}")
-        if d.get("status") == "DECISIONE_APPROVATA" and not (_text(d.get("approved_by")) and _iso(d.get("approved_on"))):
-            errors.append(f"{d['id']}: DECISIONE_APPROVATA richiede approved_by e approved_on (data ISO)")
+    check_approvals(doc, errors, complete)
     return errors
 
 

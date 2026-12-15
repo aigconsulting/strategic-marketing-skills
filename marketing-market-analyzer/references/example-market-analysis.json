@@ -30,8 +30,9 @@
         }
       ],
       "source": {
-        "ref": "Rapporto settoriale demo (dato sintetico)",
-        "date": "2026-01-15"
+        "ref": "Rapporto settoriale demo (dato sintetico), citato dall'utente e non incollato",
+        "date": "2026-01-15",
+        "examined": false
       },
       "reason": null
     },

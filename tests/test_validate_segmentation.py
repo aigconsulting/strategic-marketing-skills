@@ -239,11 +239,12 @@ class ValidateSegmentation(unittest.TestCase):
         a["outcome"] = "BLOCCATO_DA_FONTI"
         self.assertEqual(validate(a), [])
 
-    def test_null_subject_rejected_with_examined_data(self):
+    def test_null_subject_allowed_with_examined_data_if_not_complete(self):
+        # tema 10: un campo non fornito resta null anche con dati esaminati; solo COMPLETO lo esige
         a = sample(); a["context"]["subject"] = None
-        self.bad(a, "context.subject: richiesto")
+        self.assertEqual(validate(a), [])
         a = sample(); a["context"]["market"] = None
-        self.bad(a, "context.market: richiesto")
+        self.assertEqual(validate(a), [])
 
     def test_null_subject_allowed_with_declared_only_data(self):
         a = sample(); a["segments"] = [seg(a, "SEG-03")]

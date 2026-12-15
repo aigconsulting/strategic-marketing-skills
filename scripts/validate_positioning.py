@@ -212,8 +212,6 @@ def validate(doc):
             errors.append(f"{tag}: CONFLITTO_FONTI sull'affermazione richiede una prova in CONFLITTO_FONTI")
         if st in ("MANCANTE", "NON_VERIFICABILE", "NON_APPLICABILE", "CONFLITTO_FONTI") and not _text(c.get("reason")):
             errors.append(f"{tag}.reason: motivo richiesto per {st}")
-        if st == "DECISIONE_APPROVATA" and not (_text(c.get("approved_by")) and _iso(c.get("approved_on"))):
-            errors.append(f"{tag}: DECISIONE_APPROVATA richiede approved_by e approved_on (data ISO)")
         words = " ".join(x for x in (c.get("benefit"), diff) if isinstance(x, str))
         if ABSOLUTE_RE.search(words) and st not in CLAIM_UNTESTED and pst != "VERIFICATO":
             errors.append(f"{tag}: affermazione assoluta o comparativa ({ABSOLUTE_RE.search(words).group(0)!r}) solo come messaggio da testare (IPOTESI, PROPOSTA, DA_CONFERMARE) o con prova in stato VERIFICATO")
@@ -228,8 +226,6 @@ def validate(doc):
         st = o.get("status")
         if st not in OPTION_STATUSES:
             errors.append(f"{tag}.status: {st!r} non ammesso per un'opzione; stati ammessi: {', '.join(OPTION_STATUSES)}")
-        if st == "DECISIONE_APPROVATA" and not (_text(o.get("approved_by")) and _iso(o.get("approved_on"))):
-            errors.append(f"{tag}: DECISIONE_APPROVATA richiede approved_by e approved_on (data ISO)")
         if st == "NON_APPLICABILE" and not _text(o.get("reason")):
             errors.append(f"{tag}.reason: motivo richiesto per NON_APPLICABILE (es. opzione scartata dall'utente)")
         if not _real_text(o.get("statement")):
@@ -322,6 +318,7 @@ def validate(doc):
     if blocked and tr.has_result:
         errors.append("outcome: un esito BLOCCATO_* è incompatibile con dati VERIFICATI o con fonti in conflitto; usare PARZIALE")
     _gaps_and_decisions(doc, errors)
+    check_approvals(doc, errors, complete)
     return errors
 
 

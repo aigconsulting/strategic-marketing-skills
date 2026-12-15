@@ -14,7 +14,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from marketing_common import (  # noqa: E402
-    STATUSES, STATUS_LIST, OUTCOMES, PLACEHOLDERS, _PH, _iso, _src_date, _after, _text, _real_text, _num, _run,
+    STATUSES, STATUS_LIST, OUTCOMES, PLACEHOLDERS, _PH, _iso, _src_date, _after, _text, _real_text, _num, _run, check_as_of, check_approvals,
 )
 
 TYPES = ("diretto", "indiretto", "alternativa")
@@ -143,26 +143,6 @@ def _evidence(ev, tag, ctx, errors):
                 errors.append(f"{tag}.conversion.rate_source.date: successiva alla data di riferimento {as_of}")
 
 
-def _examined_data(doc):
-    """True se una evidenza ha stato VERIFICATO o ha una fonte esaminata (soggetto e categoria diventano obbligatori)."""
-    evs = []
-    for c in doc.get("competitors") or []:
-        if isinstance(c, dict) and isinstance(c.get("evidence"), list):
-            evs += c["evidence"]
-    own = doc.get("own_offer")
-    if isinstance(own, dict) and isinstance(own.get("evidence"), list):
-        evs += own["evidence"]
-    for e in evs:
-        if not isinstance(e, dict):
-            continue
-        if e.get("status") == "VERIFICATO":
-            return True
-        srcs = [e.get("source")] + (e.get("sources") if isinstance(e.get("sources"), list) else [])
-        if any(isinstance(x, dict) and x.get("examined") is True for x in srcs):
-            return True
-    return False
-
-
 def validate(doc):
     errors = []
     if not isinstance(doc, dict):
@@ -176,19 +156,14 @@ def validate(doc):
     outcome = doc.get("outcome")
     comps = doc.get("competitors")
     blocked = outcome in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
-    # subject e category possono essere null (mai un segnaposto di testo) se la scheda non e' COMPLETO
-    # e: (a) e' bloccata e senza concorrenti, oppure (b) registra concorrenti nominati (con o senza dati
-    # dichiarati dall'utente), purche' nessun dato sia VERIFICATO o tratto da una fonte esaminata
-    # (solo DICHIARATO/IPOTESI/MANCANTE e simili, riferiti al messaggio dell'utente)
-    named = isinstance(comps, list) and bool(comps)
-    nullable_core = outcome in OUTCOMES and outcome != "COMPLETO" and (
-        (blocked and isinstance(comps, list) and not comps) or (named and not _examined_data(doc)))
+    # subject e category non forniti restano null (mai un segnaposto di testo): ammesso se la scheda
+    # non è COMPLETO
     for f in ("subject", "category"):
         v = ctx.get(f)
-        if v is None and nullable_core:
+        if v is None and outcome != "COMPLETO":
             continue
         if v is None:
-            errors.append(f"context.{f}: richiesto (null solo con esito non COMPLETO e: bloccata senza concorrenti, oppure dati tutti DICHIARATO/IPOTESI/MANCANTE riferiti al messaggio dell'utente, nessun VERIFICATO né fonte esaminata)")
+            errors.append(f"context.{f}: richiesto con esito COMPLETO (null solo se non fornito, con esito non COMPLETO)")
         elif not _real_text(v):
             errors.append(f"context.{f}: testo non vuoto richiesto (mai un segnaposto)")
     unknown_scope = False
@@ -200,8 +175,7 @@ def validate(doc):
             errors.append(f"context.{f}: testo oppure null se non fornito (non un segnaposto)")
     if unknown_scope and outcome == "COMPLETO":
         errors.append("context: geography, segment o period null (perimetro ignoto) incompatibile con esito COMPLETO")
-    if not _iso(ctx.get("as_of")):
-        errors.append("context.as_of: data ISO richiesta")
+    check_as_of(ctx, errors, outcome == "COMPLETO")
 
     if outcome not in OUTCOMES:
         errors.append(f"outcome: uno tra {', '.join(OUTCOMES)}")
@@ -280,8 +254,7 @@ def validate(doc):
             continue
         if d.get("status") not in STATUSES:
             errors.append(f"{d['id']}.status: fuori dal vocabolario; stati ammessi: {STATUS_LIST}")
-        if d.get("status") == "DECISIONE_APPROVATA" and not (_text(d.get("approved_by")) and _iso(d.get("approved_on"))):
-            errors.append(f"{d['id']}: DECISIONE_APPROVATA richiede approved_by e approved_on (data ISO)")
+    check_approvals(doc, errors, outcome == "COMPLETO")
     return errors
 
 

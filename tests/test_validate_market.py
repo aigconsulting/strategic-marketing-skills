@@ -60,7 +60,7 @@ class ValidateMarket(unittest.TestCase):
         a = sample(); est(a, "MKT-01")["source"]["date"] = None
         self.assertEqual(validate(a), [])
         est(a, "MKT-01")["source"]["date"] = "n.d."
-        self.bad(a, "data ISO oppure null")
+        self.bad(a, "oppure null se non nota")
         a = sample(); est(a, "MKT-01")["source"] = None
         self.bad(a, "una cifra senza fonte identificabile è IPOTESI")
 
