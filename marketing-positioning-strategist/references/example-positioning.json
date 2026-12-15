@@ -21,7 +21,12 @@
       "id": "SEG-02",
       "name": "Ristoranti che cercano ingredienti pronti",
       "status": "IPOTESI",
-      "source": null,
+      "source": {
+        "ref": "Messaggio dell'utente del 2026-03-01: segmento indicato come possibilità («forse anche i ristoranti»)",
+        "type": "dichiarazione_utente",
+        "date": "2026-03-01",
+        "examined": false
+      },
       "sources": null,
       "reason": null
     }

@@ -31,6 +31,7 @@ POS_RE = re.compile(r"^POS-\d{2,}$")
 TST_RE = re.compile(r"^TST-\d{2,}$")
 VIN_RE = re.compile(r"^VIN-\d{2,}$")
 COE_RE = re.compile(r"^COE-\d{2,}$")
+FAT_RE = re.compile(r"^FAT-\d{2,}$")
 ALT_KINDS = ("concorrente_diretto", "sostituto", "status_quo", "soluzione_interna")
 PROOF_KINDS = ("dato_misurato", "test", "testimonianza", "certificazione", "documento", "nessuna")
 COHERENCE_AREAS = ("prodotto", "prezzo", "canali", "vincoli")
@@ -46,6 +47,19 @@ ABSOLUTE_RE = re.compile(
     r"il\s+solo|la\s+sola|sempre|mai|il\s+più|la\s+più|senza\s+rivali|nessun\s+altro)\b",
     re.IGNORECASE,
 )
+COMPARATIVE_RE = re.compile(
+    r"\b(?:più|meno|superiore|superiori|inferiore|inferiori|rispetto\s+a(?:l|lla|lle|i|gli)?|"
+    r"meglio|peggio|maggiore|minore)\b",
+    re.IGNORECASE,
+)
+VALUE_STATUSES = ("VERIFICATO", "DICHIARATO", "IPOTESI", "DECISIONE_APPROVATA")
+
+
+def _absolute_or_comparative(text):
+    m = ABSOLUTE_RE.search(text) or COMPARATIVE_RE.search(text)
+    return m.group(0) if m else None
+
+
 FORBIDDEN = {}
 for _k in ("punteggio", "score", "ranking", "rank", "vincitore", "winner", "migliore"):
     FORBIDDEN[_k] = "nessun punteggio, classifica o vincitore"
@@ -100,15 +114,15 @@ def validate(doc):
     alts, claims = _simple_list(doc, "alternatives", errors), _simple_list(doc, "claims", errors)
     options = _simple_list(doc, "positioning_options", errors)
     constraints, coherence = _simple_list(doc, "constraints", errors), _simple_list(doc, "coherence", errors)
-    registered = any((segments, needs, alts, claims, options, constraints, coherence))
-    if blocked and outcome == "BLOCCATO_DA_DATI" and registered:
-        errors.append("outcome: BLOCCATO_DA_DATI richiede schede vuote (segments, needs, alternatives, claims, positioning_options, constraints, coherence); con elementi registrati usare PARZIALE")
+    facts = _simple_list(doc, "product_facts", errors) if "product_facts" in doc else []
+    registered = any((segments, needs, alts, claims, options, constraints, coherence, facts))
     if not blocked and not registered:
         errors.append("segments: almeno un elemento registrato richiesto (schede vuote solo con esito BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI)")
 
     tr = Track(COMPLETE_OK)
     seen = set()
     seg_ids, need_seg, alt_ids, claim_seg, vin_ids = set(), {}, set(), {}, set()
+    claim_proof = {}
 
     for n, s in enumerate(segments):
         tag = s.get("id") if isinstance(s, dict) and isinstance(s.get("id"), str) else f"segments[{n}]"
@@ -145,6 +159,28 @@ def validate(doc):
             alt_ids.add(i)
         tr.add(tag, a, st)
 
+    fat_ids = set()
+    for n, f in enumerate(facts):
+        tag = f.get("id") if isinstance(f, dict) and isinstance(f.get("id"), str) else f"product_facts[{n}]"
+        i, st = _entity(f, tag, FAT_RE, "FAT-nn (es. FAT-01)", seen, errors, as_of)
+        if not isinstance(f, dict):
+            continue
+        if not _real_text(f.get("name")):
+            errors.append(f"{tag}.name: che cosa descrive il dato di prodotto (testo, le cifre nel campo value)")
+        v = f.get("value")
+        if v is not None:
+            if not _num(v) or v <= 0:
+                errors.append(f"{tag}.value: numero > 0 oppure null (il dato mancante non è 0)")
+            elif st not in VALUE_STATUSES:
+                errors.append(f"{tag}: un valore numerico solo con stato VERIFICATO, DICHIARATO, IPOTESI o DECISIONE_APPROVATA (con CONFLITTO_FONTI il valore è null)")
+            if not _real_text(f.get("unit")):
+                errors.append(f"{tag}.unit: unità richiesta per un valore numerico")
+        if complete and v is not None and st != "VERIFICATO":
+            errors.append(f"{tag}: COMPLETO richiede VERIFICATO per un dato di prodotto con valore; {st} non basta")
+        if i:
+            fat_ids.add(i)
+        tr.add(tag, f, st)
+
     for n, v in enumerate(constraints):
         tag = v.get("id") if isinstance(v, dict) and isinstance(v.get("id"), str) else f"constraints[{n}]"
         i, st = _entity(v, tag, VIN_RE, "VIN-nn (es. VIN-01)", seen, errors, as_of, CONSTRAINT_STATUSES)
@@ -168,11 +204,18 @@ def validate(doc):
         st = c.get("status")
         if st not in STATUSES:
             errors.append(f"{tag}.status: {st!r} fuori dal vocabolario; stati ammessi: {STATUS_LIST}")
-        if c.get("segment_id") not in seg_ids:
-            errors.append(f"{tag}.segment_id: {c.get('segment_id')!r} non è un segmento dichiarato in segments")
+        # un'affermazione dell'utente ancora da collegare (IPOTESI o PROPOSTA) può avere segmento e bisogno null,
+        # con esito non COMPLETO: si registra invece di perderla
+        unlinked_ok = st in ("IPOTESI", "PROPOSTA") and not complete
         nid = c.get("need_id")
-        if nid not in need_seg:
-            errors.append(f"{tag}.need_id: {nid!r} non è un bisogno dichiarato in needs")
+        if c.get("segment_id") is None and unlinked_ok:
+            pass
+        elif c.get("segment_id") not in seg_ids:
+            errors.append(f"{tag}.segment_id: {c.get('segment_id')!r} non è un segmento dichiarato in segments (null ammesso solo per IPOTESI o PROPOSTA con esito non COMPLETO)")
+        if nid is None and unlinked_ok:
+            pass
+        elif nid not in need_seg:
+            errors.append(f"{tag}.need_id: {nid!r} non è un bisogno dichiarato in needs (null ammesso solo per IPOTESI o PROPOSTA con esito non COMPLETO)")
         elif need_seg[nid] != c.get("segment_id"):
             errors.append(f"{tag}.need_id: il bisogno {nid} appartiene a un altro segmento")
         if not _real_text(c.get("benefit")):
@@ -214,8 +257,11 @@ def validate(doc):
         if st in ("MANCANTE", "NON_VERIFICABILE", "NON_APPLICABILE", "CONFLITTO_FONTI") and not _text(c.get("reason")):
             errors.append(f"{tag}.reason: motivo richiesto per {st}")
         words = " ".join(x for x in (c.get("benefit"), diff) if isinstance(x, str))
-        if ABSOLUTE_RE.search(words) and st not in CLAIM_UNTESTED and pst != "VERIFICATO":
-            errors.append(f"{tag}: affermazione assoluta o comparativa ({ABSOLUTE_RE.search(words).group(0)!r}) solo come messaggio da testare (IPOTESI, PROPOSTA, DA_CONFERMARE) o con prova in stato VERIFICATO")
+        hit = _absolute_or_comparative(words)
+        if hit and st not in CLAIM_UNTESTED and pst != "VERIFICATO":
+            errors.append(f"{tag}: affermazione assoluta o comparativa ({hit!r}) solo come messaggio da testare (IPOTESI, PROPOSTA, DA_CONFERMARE) o con prova in stato VERIFICATO")
+        if i:
+            claim_proof[i] = pst
         tr.add(tag, {k: v for k, v in c.items() if k not in ("source", "sources")}, st)
 
     for n, o in enumerate(options):
@@ -278,6 +324,17 @@ def validate(doc):
                     errors.append(f"{ttag}.unit: unità richiesta con una soglia")
                 if tst not in ("DICHIARATO", "DECISIONE_APPROVATA"):
                     errors.append(f"{ttag}: una soglia è ammessa solo se indicata dall'utente (DICHIARATO con riferimento o DECISIONE_APPROVATA), mai formulata dall'agente")
+        hit = _absolute_or_comparative(o.get("statement")) if isinstance(o.get("statement"), str) else None
+        if hit and st != "NON_APPLICABILE":
+            unproven = [cid for cid in cids if claim_proof.get(cid) != "VERIFICATO"]
+            if st == "DECISIONE_APPROVATA" and (unproven or not cids):
+                errors.append(f"{tag}.statement: enunciato assoluto o comparativo ({hit!r}) approvato senza prova VERIFICATO per ogni affermazione collegata ({', '.join(unproven) or 'nessuna'}): la parte non provata va in un messaggio da testare e l'enunciato resta da approvare")
+            elif st != "DECISIONE_APPROVATA" and unproven and not tests:
+                errors.append(f"{tag}.statement: enunciato assoluto o comparativo ({hit!r}) senza prova VERIFICATO: richiede almeno un messaggio da testare (message_tests)")
+        if complete and st == "DECISIONE_APPROVATA":
+            for t in tests:
+                if isinstance(t, dict) and t.get("status") in CLAIM_UNTESTED:
+                    errors.append(f"{tag}: COMPLETO incompatibile con un messaggio dell'opzione approvata ancora da testare ({t.get('id')}, {t.get('status')})")
         tr.add(tag, {k: v for k, v in o.items() if k not in ("source", "sources")}, st)
 
     for n, c in enumerate(coherence):
@@ -290,7 +347,7 @@ def validate(doc):
         if not _real_text(c.get("text")):
             errors.append(f"{tag}.text: testo non vuoto richiesto (mai un segnaposto)")
         rel = c.get("related_ids")
-        known = seg_ids | set(claim_seg) | alt_ids | vin_ids | {o.get("id") for o in options if isinstance(o, dict)}
+        known = seg_ids | set(claim_seg) | alt_ids | vin_ids | fat_ids | {o.get("id") for o in options if isinstance(o, dict)}
         if not isinstance(rel, list):
             errors.append(f"{tag}.related_ids: elenco di id (anche vuoto)")
         else:

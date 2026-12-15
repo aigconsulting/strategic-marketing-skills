@@ -27,7 +27,7 @@ def make_complete(a):
     a["claims"] = [get(a, "claims", "CLM-01")]
     o1 = get(a, "positioning_options", "POS-01")
     o1.update(claim_ids=["CLM-01"], constraint_ids=[], status="DECISIONE_APPROVATA", approved_by="utente", approved_on="2026-03-01")
-    o1["message_tests"][0]["claim_id"] = "CLM-01"
+    o1["message_tests"] = []  # tema 8: con COMPLETO nessun messaggio dell'opzione approvata resta da testare
     o2 = copy.deepcopy(o1)
     o2.update(id="POS-02", status="NON_APPLICABILE", reason="Scartata dall'utente", message_tests=[])
     o2.pop("approved_by"); o2.pop("approved_on")
@@ -235,7 +235,7 @@ class ValidatePositioning(unittest.TestCase):
         a = sample(); a["outcome"] = "FATTO"
         self.bad(a, "outcome: uno tra")
         a = sample(); a["outcome"] = "BLOCCATO_DA_DATI"
-        self.bad(a, "richiede schede vuote")
+        self.bad(a, "un esito BLOCCATO_* è incompatibile")
         a = sample(); a["outcome"] = "BLOCCATO_DA_FONTI"
         self.bad(a, "incompatibile con dati VERIFICATI")
         a = sample()
@@ -285,6 +285,75 @@ class ValidatePositioning(unittest.TestCase):
 
     def test_root_must_be_object(self):
         self.assertEqual(validate([]), ["radice: deve essere un oggetto"])
+
+
+class Themes389(unittest.TestCase):
+    """Tema 3 (affermazioni senza segmento, dati di prodotto), 8 (controlli lessicali) e 9 (COMPLETO)."""
+
+    def bad(self, doc, fragment):
+        errs = validate(doc)
+        self.assertTrue(any(fragment in e for e in errs), f"{fragment!r} non trovato in {errs}")
+
+    def test_unlinked_claim_allowed_when_not_complete(self):
+        a = sample(); c = get(a, "claims", "CLM-02")
+        c["segment_id"] = None; c["need_id"] = None
+        a["positioning_options"] = [o for o in a["positioning_options"] if "CLM-02" not in o["claim_ids"]]
+        self.assertEqual(validate(a), [])
+        c["status"] = "DICHIARATO"
+        self.bad(a, "null ammesso solo per IPOTESI o PROPOSTA")
+
+    def test_unlinked_claim_not_with_complete(self):
+        a = make_complete(sample())
+        c = copy.deepcopy(get(sample(), "claims", "CLM-02")); c.update(id="CLM-09", segment_id=None, need_id=None)
+        a["claims"].append(c)
+        self.bad(a, "CLM-09.segment_id")
+
+    def test_product_facts(self):
+        a = sample()
+        a["product_facts"] = [{"id": "FAT-01", "name": "Durata di conservazione indicata nella scheda tecnica",
+                               "value": 24, "unit": "mesi", "status": "VERIFICATO", "reason": None, "sources": None,
+                               "source": {"ref": "Scheda tecnica demo, testo incollato dall'utente", "type": "documento",
+                                          "date": "2026-01-20", "examined": True}}]
+        self.assertEqual(validate(a), [])
+        f = a["product_facts"][0]; f["unit"] = None
+        self.bad(a, "FAT-01.unit")
+        f["unit"] = "mesi"; f["status"] = "PROPOSTA"
+        self.bad(a, "FAT-01: un valore numerico solo con stato")
+        # due documenti esaminati in contrasto: valore null e cifre in sources[].value
+        f.update(status="CONFLITTO_FONTI", value=None, source=None, reason="Scheda tecnica e etichetta discordano",
+                 sources=[{"ref": "Scheda tecnica, testo incollato", "type": "documento", "date": "2026-01-20", "examined": True, "value": 24},
+                          {"ref": "Etichetta, testo incollato", "type": "documento", "date": "2026-02-10", "examined": True, "value": 18}])
+        self.assertEqual(validate(a), [])
+        get(a, "coherence", a["coherence"][0]["id"])["related_ids"] = ["FAT-01"]
+        self.assertEqual(validate(a), [])
+
+    def test_statement_absolute_or_comparative(self):
+        a = make_complete(sample())
+        get(a, "positioning_options", "POS-01")["statement"] = "Per le famiglie, la conserva più conveniente"
+        self.assertEqual(validate(a), [])  # CLM-01 ha prova VERIFICATO
+        a = sample(); o = get(a, "positioning_options", "POS-02")
+        o["statement"] = "Per i ristoranti, la qualità più costante"
+        self.bad(a, "richiede almeno un messaggio da testare")
+        o.update(status="DECISIONE_APPROVATA", approved_by="utente", approved_on="2026-03-01")
+        self.bad(a, "approvato senza prova VERIFICATO")
+        o.update(status="NON_APPLICABILE", reason="Scartata dall'utente"); o.pop("approved_by"); o.pop("approved_on")
+        self.assertEqual(validate(a), [])
+
+    def test_comparative_claim_needs_test_status_or_proof(self):
+        a = sample(); c = get(a, "claims", "CLM-03"); c["benefit"] = "Filiera più tracciabile"
+        self.bad(a, "affermazione assoluta o comparativa ('più')")
+
+    def test_complete_with_untested_message(self):
+        a = make_complete(sample())
+        t = copy.deepcopy(get(sample(), "positioning_options", "POS-01")["message_tests"][0]); t["claim_id"] = "CLM-01"
+        get(a, "positioning_options", "POS-01")["message_tests"] = [t]
+        self.bad(a, "COMPLETO incompatibile con un messaggio dell'opzione approvata ancora da testare")
+
+    def test_recommended_price_is_technical(self):
+        a = sample(); get(a, "coherence", a["coherence"][0]["id"])["text"] = "Prezzo consigliato al pubblico indicato nel listino"
+        self.assertEqual(validate(a), [])
+        get(a, "coherence", a["coherence"][0]["id"])["text"] = "Ti consiglio questo prezzo"
+        self.bad(a, "conclusione di merito")
 
 
 if __name__ == "__main__":

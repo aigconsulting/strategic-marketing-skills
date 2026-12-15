@@ -35,6 +35,8 @@ MERIT_RE = re.compile(
     re.IGNORECASE,
 )
 # Cifre e soglie nei campi descrittivi: devono stare nei campi numerici.
+# espressioni tecniche dei documenti che contengono parole di merito ma non sono un parere della skill
+TECHNICAL_RE = re.compile(r"\bprezz[oi]\s+(?:di\s+vendita\s+|al\s+pubblico\s+)?consigliat[oi]\b", re.IGNORECASE)
 DESC_NUM_RE = re.compile(
     r"\d[\d.,]*\s*(?:%|€|eur\b|euro\b|giorni\b|mesi\b|settimane\b|anni\b)|[€$]\s*\d|"
     r"\b\d{1,3}(?:[.,]\d{3})+\b|\b\d{5,}\b",
@@ -111,7 +113,7 @@ def _walk(node, path, errors, forbidden, key=None, claim_keys=()):
             _walk(v, f"{path}[{i}]", errors, forbidden, key, claim_keys)
     elif isinstance(node, str) and not path.startswith(EXEMPT_PATH_PREFIXES) and key not in EXEMPT_TEXT_KEYS:
         pat = MERIT_RE
-        m = pat.search(node)
+        m = pat.search(TECHNICAL_RE.sub(" ", node))
         if m and not (key in claim_keys and m.group(0).lower() == "migliore"):
             errors.append(f"{path}: conclusione di merito, garanzia o attestazione non ammessa ({m.group(0)!r}); la scheda descrive dati, stati e ipotesi")
         if key in DESCRIPTIVE_KEYS and DESC_NUM_RE.search(node):
