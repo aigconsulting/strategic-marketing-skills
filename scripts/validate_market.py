@@ -6,17 +6,15 @@ Regole: perimetro e unità omogenei, TAM >= SAM >= SOM, SOM mai VERIFICATO (è u
 capacità), stime ricalcolate dagli input, ipotesi esplicite, dato mancante null (mai 0),
 nessuna promessa di ricavi.
 """
-import json
-import math
 import re
+import os
 import sys
-from datetime import date
 
-STATUSES = {
-    "VERIFICATO", "DICHIARATO", "DA_CONFERMARE", "NON_VERIFICABILE", "CONFLITTO_FONTI",
-    "IPOTESI", "PROPOSTA", "DECISIONE_APPROVATA", "MANCANTE", "NON_APPLICABILE",
-}
-OUTCOMES = {"COMPLETO", "PARZIALE", "BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI"}
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from marketing_common import (  # noqa: E402
+    STATUSES, STATUS_LIST, OUTCOMES, PLACEHOLDERS, _PH, _iso, _src_date, _after, _text, _real_text, _num, _run,
+)
+
 LEVELS = ("TAM", "SAM", "SOM")
 METHODS = {"top_down", "bottom_up", "dichiarato"}
 FORBIDDEN_KEYS = {
@@ -24,22 +22,6 @@ FORBIDDEN_KEYS = {
 }
 ID_RE = re.compile(r"^[A-Z]{2,5}-\d{2,}$")
 REL_TOL = 1e-9
-
-
-def _iso(v):
-    try:
-        date.fromisoformat(v)
-        return True
-    except (TypeError, ValueError):
-        return False
-
-
-def _text(v):
-    return isinstance(v, str) and v.strip() != ""
-
-
-def _num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
 def _walk(node, path, errors):
@@ -192,22 +174,5 @@ def validate(doc):
     return errors
 
 
-def main(argv):
-    if len(argv) != 2:
-        print("uso: validate_market.py <scheda.json>", file=sys.stderr)
-        return 2
-    try:
-        with open(argv[1], encoding="utf-8") as fh:
-            doc = json.load(fh)
-    except (OSError, json.JSONDecodeError) as exc:
-        print(f"FAIL: {exc}")
-        return 1
-    errors = validate(doc)
-    for e in errors:
-        print("ERRORE:", e)
-    print("PASS" if not errors else f"FAIL: {len(errors)} errori")
-    return 1 if errors else 0
-
-
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(_run(validate, sys.argv, "validate_market.py"))

@@ -13,18 +13,15 @@ con dati con valore o fonti in conflitto, COMPLETO incompatibile con perimetro o
 ignoto, dati MANCANTE/DA_CONFERMARE, ipotesi o fonti non esaminate, nessun punteggio,
 ranking o previsione garantita.
 """
-import json
-import math
 import re
+import os
 import sys
-from datetime import date
 
-STATUSES = (
-    "VERIFICATO", "DICHIARATO", "DA_CONFERMARE", "NON_VERIFICABILE", "CONFLITTO_FONTI",
-    "IPOTESI", "PROPOSTA", "DECISIONE_APPROVATA", "MANCANTE", "NON_APPLICABILE",
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from marketing_common import (  # noqa: E402
+    STATUSES, STATUS_LIST, OUTCOMES, PLACEHOLDERS, _PH, _iso, _src_date, _after, _text, _real_text, _num, _run,
 )
-STATUS_LIST = ", ".join(STATUSES)
-OUTCOMES = ("COMPLETO", "PARZIALE", "BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
+
 CRITERION_TYPES = (
     "geografico", "demografico", "firmografico", "comportamentale", "bisogni", "canale", "valore",
     "tecnico", "uso",
@@ -51,49 +48,6 @@ SEG_RE = re.compile(r"^SEG-\d{2,}$")
 CRT_RE = re.compile(r"^CRT-\d{2,}$")
 EVD_RE = re.compile(r"^EVD-\d{2,}$")
 DEC_RE = re.compile(r"^DEC-\d{2,}$")
-PLACEHOLDERS = {
-    "n.d.", "nd", "n/d", "n.a.", "na", "n/a", "non indicato", "non indicata", "non noto", "non nota",
-    "non specificato", "non specificata", "non disponibile", "da definire", "da indicare", "tbd",
-    "sconosciuto", "sconosciuta", "ignoto", "ignota", "unknown", "-", "--", "?", "xxx", "null", "none",
-}
-_PH = {p.rstrip(".") for p in PLACEHOLDERS}
-
-
-def _iso(v):
-    try:
-        date.fromisoformat(v)
-        return True
-    except (TypeError, ValueError):
-        return False
-
-
-def _src_date(v):
-    """Data di una fonte: ISO completa (YYYY-MM-DD) oppure mensile (YYYY-MM)."""
-    if _iso(v):
-        return True
-    if isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}", v):
-        return _iso(v + "-01")
-    return False
-
-
-def _after(d, as_of):
-    """True se la data della fonte (anche mensile) è successiva alla data di riferimento."""
-    full = d + "-01" if len(d) == 7 else d
-    return full > as_of
-
-
-def _text(v):
-    return isinstance(v, str) and v.strip() != ""
-
-
-def _real_text(v):
-    return _text(v) and v.strip().lower().rstrip(".") not in _PH
-
-
-def _num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-
-
 def _walk(node, path, errors):
     if isinstance(node, dict):
         for k, v in node.items():
@@ -463,22 +417,5 @@ def validate(doc):
     return errors
 
 
-def main(argv):
-    if len(argv) != 2:
-        print("uso: validate_segmentation.py <scheda.json>", file=sys.stderr)
-        return 2
-    try:
-        with open(argv[1], encoding="utf-8") as fh:
-            doc = json.load(fh)
-    except (OSError, json.JSONDecodeError) as exc:
-        print(f"FAIL: {exc}")
-        return 1
-    errors = validate(doc)
-    for e in errors:
-        print("ERRORE:", e)
-    print("PASS" if not errors else f"FAIL: {len(errors)} errori")
-    return 1 if errors else 0
-
-
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(_run(validate, sys.argv, "validate_segmentation.py"))

@@ -8,18 +8,15 @@ solo con fonte, prezzi eterogenei ammessi se separati (nessun confronto né conv
 senza fonte datata della conversione), dato mancante null (mai 0 né segnaposto), COMPLETO
 incompatibile con perimetro ignoto, nessun punteggio di superiorità o vincitore.
 """
-import json
-import math
 import re
+import os
 import sys
-from datetime import date
 
-STATUSES = (
-    "VERIFICATO", "DICHIARATO", "DA_CONFERMARE", "NON_VERIFICABILE", "CONFLITTO_FONTI",
-    "IPOTESI", "PROPOSTA", "DECISIONE_APPROVATA", "MANCANTE", "NON_APPLICABILE",
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from marketing_common import (  # noqa: E402
+    STATUSES, STATUS_LIST, OUTCOMES, PLACEHOLDERS, _PH, _iso, _src_date, _after, _text, _real_text, _num, _run,
 )
-STATUS_LIST = ", ".join(STATUSES)
-OUTCOMES = ("COMPLETO", "PARZIALE", "BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
+
 TYPES = ("diretto", "indiretto", "alternativa")
 DIMENSIONS = ("offerta", "prezzo", "canali", "differenziazione", "limiti", "quota_di_mercato")
 SOURCED_ONLY = ("prezzo", "quota_di_mercato")
@@ -36,34 +33,6 @@ FLAGGED = ("MANCANTE", "CONFLITTO_FONTI", "NON_VERIFICABILE")
 CMP_RE = re.compile(r"^CMP-\d{2,}$")
 EVD_RE = re.compile(r"^EVD-\d{2,}$")
 DEC_RE = re.compile(r"^DEC-\d{2,}$")
-
-
-def _iso(v):
-    try:
-        date.fromisoformat(v)
-        return True
-    except (TypeError, ValueError):
-        return False
-
-
-def _text(v):
-    return isinstance(v, str) and v.strip() != ""
-
-
-PLACEHOLDERS = {
-    "n.d.", "nd", "n/d", "n.a.", "na", "n/a", "non indicato", "non indicata", "non noto", "non nota",
-    "non specificato", "non specificata", "non disponibile", "da definire", "da indicare", "tbd",
-    "sconosciuto", "sconosciuta", "ignoto", "ignota", "unknown", "-", "--", "?", "xxx", "null", "none",
-}
-
-
-def _real_text(v):
-    """Testo non vuoto e non un segnaposto (n.d., non indicato...): per i campi del perimetro."""
-    return _text(v) and v.strip().lower().rstrip(".") not in {p.rstrip(".") for p in PLACEHOLDERS}
-
-
-def _num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
 def _walk(node, path, errors):
@@ -316,22 +285,5 @@ def validate(doc):
     return errors
 
 
-def main(argv):
-    if len(argv) != 2:
-        print("uso: validate_competitive.py <scheda.json>", file=sys.stderr)
-        return 2
-    try:
-        with open(argv[1], encoding="utf-8") as fh:
-            doc = json.load(fh)
-    except (OSError, json.JSONDecodeError) as exc:
-        print(f"FAIL: {exc}")
-        return 1
-    errors = validate(doc)
-    for e in errors:
-        print("ERRORE:", e)
-    print("PASS" if not errors else f"FAIL: {len(errors)} errori")
-    return 1 if errors else 0
-
-
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(_run(validate, sys.argv, "validate_competitive.py"))
