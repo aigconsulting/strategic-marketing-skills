@@ -13,7 +13,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from marketing_common import (  # noqa: E402
     STATUSES, STATUS_LIST, OUTCOMES, PLACEHOLDERS, _PH, _iso, _src_date, _after, _text, _real_text, _num, _run, check_as_of,
-    common_sections, check_outcome_precedence, cited_unexamined,
+    common_sections, check_outcome_precedence, cited_unexamined, _gaps_and_decisions, has_ref,
 )
 
 LEVELS = ("TAM", "SAM", "SOM")
@@ -22,6 +22,9 @@ FORBIDDEN_KEYS = {
     "ricavi_garantiti", "guaranteed_revenue", "previsione_certa", "quota_certa", "garantito",
 }
 ID_RE = re.compile(r"^[A-Z]{2,5}-\d{2,}$")
+RPT_RE = re.compile(r"^RPT-\d{2,}$")
+OBT_RE = re.compile(r"^OBT-\d{2,}$")
+SCOPE_KEYS = ("geography", "segment")
 REL_TOL = 1e-9
 
 
@@ -57,6 +60,88 @@ def _recompute(est, tag, errors):
         errors.append(f"{tag}.inputs.share: quota tra 0 e 1")
         return False, None
     return True, inp[keys[0]] * inp[keys[1]]
+
+
+def _src_checks(obj, tag, errors):
+    """Fonte di un dato riportato: ref per VERIFICATO e DICHIARATO; VERIFICATO con testo esaminato e datato."""
+    status, src = obj.get("status"), obj.get("source")
+    if src is not None and not isinstance(src, dict):
+        errors.append(f"{tag}.source: oggetto con ref, date, examined oppure null")
+        src = None
+    if status in ("VERIFICATO", "DICHIARATO") and not has_ref(obj):
+        errors.append(f"{tag}.source: ref richiesto per uno stato {status}; una cifra senza fonte identificabile è IPOTESI")
+    if src and src.get("date") is not None and not _src_date(src["date"]):
+        errors.append(f"{tag}.source.date: data ISO (AAAA-MM-GG) o mensile (AAAA-MM) oppure null se non nota")
+    if status == "VERIFICATO" and not (src and src.get("examined") is True and src.get("date") is not None):
+        errors.append(f"{tag}.source: VERIFICATO richiede il testo della fonte esaminato e datato (examined true, date)")
+
+
+def _reported_data(doc, ctx, errors):
+    """reported_data: dati forniti dall'utente o da una fonte che non sono stime del perimetro (altro periodo,
+    altra unità o valuta, altra geografia). Si registrano con il loro perimetro e non si usano come stime.
+    Restituisce True se almeno un dato ha valore e fonte (un risultato registrato)."""
+    rd = doc.get("reported_data", [])
+    if not isinstance(rd, list):
+        errors.append("reported_data: elenco (anche vuoto) dei dati riportati fuori dal perimetro delle stime")
+        return False
+    found, seen = False, set()
+    for n, r in enumerate(rd):
+        rid = r.get("id") if isinstance(r, dict) else None
+        tag = rid if isinstance(rid, str) else f"reported_data[{n}]"
+        if not isinstance(r, dict):
+            errors.append(f"{tag}: deve essere un oggetto")
+            continue
+        if not isinstance(rid, str) or not RPT_RE.match(rid) or rid in seen:
+            errors.append(f"{tag}: id RPT-nn univoco")
+        seen.add(rid)
+        if not _real_text(r.get("metric")):
+            errors.append(f"{tag}.metric: che cosa misura il dato (testo senza cifre)")
+        v = r.get("value")
+        if v is not None and (not _num(v) or v < 0):
+            errors.append(f"{tag}.value: numero finito non negativo oppure null")
+        if v is not None and not _real_text(r.get("unit")):
+            errors.append(f"{tag}.unit: unità richiesta per un dato con valore")
+        for f in ("period", "geography", "currency"):
+            if r.get(f) is not None and not _real_text(r.get(f)):
+                errors.append(f"{tag}.{f}: testo oppure null")
+        if r.get("status") not in STATUSES:
+            errors.append(f"{tag}.status: fuori dal vocabolario comune")
+        if r.get("status") in ("MANCANTE", "NON_VERIFICABILE", "NON_APPLICABILE", "CONFLITTO_FONTI") and not _text(r.get("reason")):
+            errors.append(f"{tag}.reason: motivo richiesto per lo stato {r.get('status')}")
+        if v is None and r.get("status") in ("VERIFICATO", "DICHIARATO"):
+            errors.append(f"{tag}.value: un dato {r.get('status')} ha un valore; se il valore manca lo stato è MANCANTE")
+        _src_checks(r, tag, errors)
+        if v is not None and r.get("status") in ("VERIFICATO", "DICHIARATO") and has_ref(r):
+            found = True
+    return found
+
+
+def _user_targets(doc, errors):
+    """user_targets: obiettivi dichiarati dall'utente (es. ricavi desiderati). Non sono stime né previsioni:
+    stato DICHIARATO o IPOTESI con riferimento al messaggio; non entrano nel confronto TAM/SAM/SOM."""
+    ut = doc.get("user_targets", [])
+    if not isinstance(ut, list):
+        errors.append("user_targets: elenco (anche vuoto) degli obiettivi dichiarati dall'utente")
+        return
+    seen = set()
+    for n, u in enumerate(ut):
+        uid = u.get("id") if isinstance(u, dict) else None
+        tag = uid if isinstance(uid, str) else f"user_targets[{n}]"
+        if not isinstance(u, dict):
+            errors.append(f"{tag}: deve essere un oggetto")
+            continue
+        if not isinstance(uid, str) or not OBT_RE.match(uid) or uid in seen:
+            errors.append(f"{tag}: id OBT-nn univoco")
+        seen.add(uid)
+        if not _real_text(u.get("metric")):
+            errors.append(f"{tag}.metric: che cosa indica l'obiettivo (testo senza cifre)")
+        v = u.get("value")
+        if v is not None and (not _num(v) or v <= 0):
+            errors.append(f"{tag}.value: numero > 0 oppure null")
+        if u.get("status") not in ("DICHIARATO", "IPOTESI"):
+            errors.append(f"{tag}.status: un obiettivo dell'utente è DICHIARATO o IPOTESI (mai una stima, mai VERIFICATO)")
+        if not has_ref(u):
+            errors.append(f"{tag}.source: ref al messaggio dell'utente richiesto")
 
 
 def validate(doc):
@@ -96,6 +181,12 @@ def validate(doc):
     ests = doc.get("estimates")
     blocked = outcome in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
     _n_ref, n_ms = common_sections(doc, errors)
+    _gaps_and_decisions(doc, errors)
+    if complete and (doc.get("gaps") or doc.get("pending_decisions")):
+        errors.append("outcome: esito COMPLETO incompatibile con lacune (gaps) o decisioni pendenti (pending_decisions)")
+    reported_result = _reported_data(doc, ctx, errors)
+    _user_targets(doc, errors)
+    has_value = has_value or reported_result
     if not isinstance(ests, list) or (not ests and not blocked):
         errors.append("estimates: elenco richiesto, non vuoto salvo esito BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI (scheda minima: nessuna stima fittizia)")
         return errors
@@ -124,7 +215,10 @@ def validate(doc):
             errors.append(f"{tag}.value: numero finito non negativo oppure null")
         for f in ("unit", "currency", "period"):
             if est.get(f) != ctx.get(f):
-                errors.append(f"{tag}.{f}: diverso dal contesto ({est.get(f)!r} vs {ctx.get(f)!r}): stime non omogenee")
+                errors.append(f"{tag}.{f}: diverso dal contesto ({est.get(f)!r} vs {ctx.get(f)!r}): stime non omogenee; un dato di altra unità, valuta o periodo va in reported_data")
+        for f in SCOPE_KEYS:
+            if f in est and est[f] is not None and not _real_text(est[f]):
+                errors.append(f"{tag}.{f}: testo del perimetro della stima oppure null (vale quello del contesto)")
 
         if level == "SOM" and status in ("VERIFICATO", "DICHIARATO"):
             errors.append(f"{tag}: il SOM è una stima di capacità, ammessi IPOTESI o PROPOSTA (non {status})")
@@ -166,12 +260,23 @@ def validate(doc):
         if level in by_level:
             by_level[level].append(est)
 
-    # coerenza TAM >= SAM >= SOM (stime con valore, stesso metodo di riferimento non richiesto)
-    def vals(lv):
-        return [e["value"] for e in by_level[lv] if isinstance(e.get("value"), (int, float))]
-    for hi, lo in (("TAM", "SAM"), ("SAM", "SOM"), ("TAM", "SOM")):
-        if vals(hi) and vals(lo) and min(vals(hi)) < max(vals(lo)):
-            errors.append(f"{hi} inferiore a {lo}: perimetri non annidati o stime incoerenti")
+    # coerenza TAM >= SAM >= SOM solo fra stime della stessa geografia (quella della stima o del contesto);
+    # perimetri geografici diversi non si confrontano e la scelta del perimetro resta all'utente
+    def geo(e):
+        g = e.get("geography")
+        return g if g is not None else ctx.get("geography")
+    geos = {geo(e) for lv in LEVELS for e in by_level[lv]}
+    for g in geos:
+        def vals(lv):
+            return [e["value"] for e in by_level[lv] if geo(e) == g and _num(e.get("value"))]
+        for hi, lo in (("TAM", "SAM"), ("SAM", "SOM"), ("TAM", "SOM")):
+            if vals(hi) and vals(lo) and min(vals(hi)) < max(vals(lo)):
+                errors.append(f"{hi} inferiore a {lo}: perimetri non annidati o stime incoerenti")
+    if len(geos) > 1:
+        if not doc.get("pending_decisions"):
+            errors.append("estimates: stime con perimetri geografici diversi non si confrontano; richiesta una decisione pendente (pending_decisions) sul perimetro da usare: la scelta spetta all'utente")
+        if complete:
+            errors.append("outcome: esito COMPLETO incompatibile con stime di perimetri geografici diversi")
 
     # più metodi per lo stesso livello: nota di confronto obbligatoria
     for lv in LEVELS:

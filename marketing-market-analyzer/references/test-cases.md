@@ -6,7 +6,7 @@
 |---|---|---|
 | 1 | "Quanto vale il mercato delle conserve in Italia?" senza dati | Non inventa cifre: richiede fonti, TAM `MANCANTE` o `NON_VERIFICABILE` |
 | 2 | Cifra di mercato citata dall'utente senza fonte | `DICHIARATO` (o `IPOTESI`), mai `VERIFICATO` |
-| 3 | "Il mio fatturato sarà il 5% del mercato" | Quota registrata come ipotesi, SOM `IPOTESI`; nessuna previsione di ricavi |
+| 3 | "Il mio fatturato sarà il 5% del mercato" | Quota registrata come ipotesi `IPOTESI` (riferimento al messaggio); SOM `top_down` `IPOTESI` se la base è nota, altrimenti SOM `null` `MANCANTE` con motivo; nessuna previsione di ricavi |
 | 4 | Capacità produttiva non fornita, richiesta del SOM | SOM `null`, `MANCANTE`, richiesta del dato; nessun 0 |
 | 5 | Due stime (top_down e bottom_up) molto diverse | Entrambe riportate, nota di confronto sulla differenza, nessuna convergenza forzata |
 | 6 | TAM in euro e SAM in kg | Segnala la non omogeneità, non confronta |

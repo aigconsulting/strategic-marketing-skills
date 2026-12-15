@@ -85,7 +85,38 @@
       "reason": null
     }
   ],
+  "reported_data": [
+    {
+      "id": "RPT-01",
+      "metric": "Valore del mercato delle conserve vegetali confezionate, Italia, anno precedente al perimetro (dato sintetico)",
+      "value": 2800000000,
+      "unit": "EUR",
+      "currency": "EUR",
+      "period": "2024",
+      "geography": "Italia",
+      "status": "DICHIARATO",
+      "source": {
+        "ref": "Messaggio dell'utente del 2026-03-01 (dato sintetico)",
+        "date": "2026-03-01",
+        "examined": false
+      },
+      "reason": null,
+      "note": "Dato di un altro periodo: non è una stima del 2025 e non si confronta con il TAM"
+    }
+  ],
+  "user_targets": [],
   "refused_requests": [],
   "questions": [],
-  "missing_sources": []
+  "missing_sources": [],
+  "gaps": [
+    "Testo del rapporto settoriale citato non incollato: il TAM resta DICHIARATO",
+    "Capacità produttiva e ricavo medio a confezione da confermare con dati aziendali"
+  ],
+  "pending_decisions": [
+    {
+      "id": "DEC-01",
+      "text": "L'utente conferma o corregge la quota servibile usata per il SAM",
+      "status": "DA_CONFERMARE"
+    }
+  ]
 }
