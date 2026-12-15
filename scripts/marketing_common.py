@@ -182,6 +182,8 @@ def check_conflict(obj, tag, errors, typed=False):
     """
     status, sources = obj.get("status"), obj.get("sources")
     lst = [x for x in sources if isinstance(x, dict)] if isinstance(sources, list) else []
+    if isinstance(obj.get("source"), dict) and lst:
+        errors.append(f"{tag}: source e sources insieme; una fonte in source, più fonti (in contrasto o da confrontare) solo in sources")
     for j, x in enumerate(lst):
         if x.get("value") is not None and (not _num(x.get("value")) or x["value"] <= 0):
             errors.append(f"{tag}.sources[{j}].value: cifra riportata dalla fonte, numero > 0 oppure null")

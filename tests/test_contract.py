@@ -260,5 +260,13 @@ class Contract(unittest.TestCase):
         self.assertFalse(any("a parole" in e for e in com.validate(a)))
 
 
+    def test_source_and_sources_not_together(self):
+        a = tpos.sample(); c = tpos.get(a, "claims", "CLM-01")
+        c["proof"]["sources"] = [dict(c["proof"]["source"]), dict(c["proof"]["source"], ref="Secondo documento")]
+        self.has(pos.validate(a), "source e sources insieme", "positioning")
+        c["proof"]["source"] = None
+        self.assertFalse(any("source e sources insieme" in e for e in pos.validate(a)))
+
+
 if __name__ == "__main__":
     unittest.main()
