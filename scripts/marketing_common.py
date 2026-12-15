@@ -406,9 +406,55 @@ def cited_unexamined(node, typed=False):
     return False
 
 
+NUMERIC_KEYS = ("value", "amount", "target_value", "threshold", "result", "numerator_value", "denominator_value")
+VERBAL_RE = re.compile(
+    r"\b(?:dimezz\w*|raddoppi\w*|triplic\w*|quadruplic\w*|decuplic\w*|la\s+metà|il\s+doppio|il\s+triplo)\b",
+    re.IGNORECASE,
+)
+
+
+def _srcs(obj):
+    out = [obj.get("source")] if isinstance(obj.get("source"), dict) else []
+    if isinstance(obj.get("sources"), list):
+        out += [s for s in obj["sources"] if isinstance(s, dict)]
+    return out
+
+
+def check_third_party_and_verbal(node, errors, path="$"):
+    """Dichiarazioni di terzi riportate dall'utente (source.third_party true) e cifre in lettere («dimezziamo»,
+    «raddoppiare») non diventano cifre, soglie né requisiti: restano testo DICHIARATO o IPOTESI."""
+    if isinstance(node, list):
+        for i, v in enumerate(node):
+            check_third_party_and_verbal(v, errors, f"{path}[{i}]")
+        return
+    if not isinstance(node, dict) or path.startswith("$.refused_requests"):
+        return
+    tag = node.get("id") if isinstance(node.get("id"), str) else path
+    srcs = _srcs(node)
+    for s in srcs:
+        if "third_party" in s and not isinstance(s["third_party"], bool):
+            errors.append(f"{tag}.source.third_party: true (dichiarazione di terzi riportata dall'utente) o false")
+    numeric = [k for k in NUMERIC_KEYS if _num(node.get(k)) and node.get(k) != 0]
+    if any(s.get("third_party") is True for s in srcs):
+        if node.get("status") == "VERIFICATO":
+            errors.append(f"{tag}: una dichiarazione di terzi riportata dall'utente non è VERIFICATO (DICHIARATO o IPOTESI)")
+        if numeric:
+            errors.append(f"{tag}.{numeric[0]}: una dichiarazione di terzi riportata dall'utente resta testo (DICHIARATO o IPOTESI), non diventa una cifra, una soglia né un requisito")
+    if numeric:
+        texts = [v for k, v in node.items() if isinstance(v, str) and k not in ("id", "status")]
+        texts += [s.get("ref") for s in srcs if isinstance(s.get("ref"), str)]
+        m = next((VERBAL_RE.search(x) for x in texts if VERBAL_RE.search(x)), None)
+        if m:
+            errors.append(f"{tag}.{numeric[0]}: quantità espressa a parole ({m.group(0)!r}) non diventa una cifra né una soglia; il campo numerico resta null finché l'utente non dà il numero")
+    for k, v in node.items():
+        if isinstance(v, (dict, list)) and k not in ("source", "sources"):
+            check_third_party_and_verbal(v, errors, f"{path}.{k}")
+
+
 def common_sections(doc, errors):
     """refused_requests, questions e missing_sources (facoltativi, elenchi anche vuoti).
     Restituisce (numero di richieste rifiutate, numero di fonti mancanti)."""
+    check_third_party_and_verbal(doc, errors)
     rr = doc.get("refused_requests", [])
     n_ref = 0
     if not isinstance(rr, list):

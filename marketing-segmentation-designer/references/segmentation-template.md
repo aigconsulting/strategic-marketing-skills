@@ -13,3 +13,5 @@ JSON validabile, dalla radice del repository, con `python3 scripts/validate_segm
 Regole di forma: dato mancante `null` (mai 0, mai segnaposto); dimensioni solo con fonte datata, mai stimate; nessun punteggio, classifica, target consigliato o previsione garantita; nessuna inferenza su categorie sensibili.
 
 Campi comuni ([contratto comune](../../references/marketing-contract.md), «Campi comuni a tutte le schede»): richieste rifiutate (`refused_requests`: richiesta, categoria, motivo, che cosa si offre al suo posto; non cambiano l'esito), al massimo 3 domande all'utente (`questions`), fonti necessarie e non disponibili (`missing_sources`). Una richiesta rifiutata senza altri dati dà una scheda minima: perimetro `null`, liste vuote, esito `BLOCCATO_DA_DATI`.
+
+Dichiarazioni di terzi riferite dall'utente (`source.third_party` `true`) e quantità dette a parole («dimezziamo», «raddoppiare») restano testo `DICHIARATO` o `IPOTESI`: nessuna cifra, soglia o requisito ricavato da esse.

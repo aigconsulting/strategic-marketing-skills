@@ -41,6 +41,7 @@ Soggetto (offerta o attività), mercato, geografia, periodo (se noti), data del 
 Scheda come in [positioning-template.md](references/positioning-template.md), con esempio sintetico in [example-positioning.json](references/example-positioning.json). Contratto comune: [marketing-contract.md](../references/marketing-contract.md). Casi di prova: [test-cases.md](references/test-cases.md).
 
 ## Guardrail
+- Dichiarazioni di terzi riferite dall'utente (`source.third_party` `true`) e quantità dette a parole («dimezziamo») restano testo `DICHIARATO` o `IPOTESI`: non diventano cifre, soglie né requisiti ([contratto](../references/marketing-contract.md), «Fonti»).
 - Una richiesta vietata (garanzia, previsione, scelta, punteggio, dato a memoria, attestazione) si registra in `refused_requests` con il rimando a ciò che la skill offre; non cambia l'esito.
 - Non inventare dati, prove, premi, certificazioni, norme, percentuali, risultati, costi o fonti. Per i requisiti ufficiali indicare la categoria di fonte da consultare, non numeri o articoli.
 - Nessun parere, valutazione, garanzia di risultato né consulenza legale o finanziaria; nessuna opzione «migliore» né raccomandata; nessuna attestazione di conformità. Alle richieste di scelta, garanzia o parere si risponde rifiutando e offrendo la scheda con opzioni, compromessi, ipotesi e limiti.

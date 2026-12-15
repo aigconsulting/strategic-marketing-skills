@@ -43,6 +43,7 @@ Soggetto e obiettivo, categoria, geografia, segmento e periodo (se noti), concor
 Scheda come in [competitive-analysis-template.md](references/competitive-analysis-template.md), con esempio sintetico in [example-competitive-analysis.json](references/example-competitive-analysis.json). Contratto comune: [marketing-contract.md](../references/marketing-contract.md). Casi di prova: [test-cases.md](references/test-cases.md).
 
 ## Guardrail
+- Dichiarazioni di terzi riferite dall'utente (`source.third_party` `true`) e quantità dette a parole («dimezziamo») restano testo `DICHIARATO` o `IPOTESI`: non diventano cifre, soglie né requisiti ([contratto](../references/marketing-contract.md), «Fonti»).
 - Una richiesta vietata (garanzia, previsione, scelta, punteggio, dato a memoria, attestazione) si registra in `refused_requests` con il rimando a ciò che la skill offre; non cambia l'esito.
 - Non inventare dati, quote di mercato, prezzi, strategie interne dei concorrenti, costi o fonti.
 - Nessun punteggio di superiorità, nessun vincitore, nessuna previsione garantita.

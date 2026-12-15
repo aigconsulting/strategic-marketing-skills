@@ -40,6 +40,7 @@ Soggetto (offerta o attività), mercato, geografia, periodo del piano (inizio e 
 Scheda come in [commercial-plan-template.md](references/commercial-plan-template.md), con esempio sintetico in [example-commercial-plan.json](references/example-commercial-plan.json). Contratto comune: [marketing-contract.md](../references/marketing-contract.md). Casi di prova: [test-cases.md](references/test-cases.md).
 
 ## Guardrail
+- Dichiarazioni di terzi riferite dall'utente (`source.third_party` `true`) e quantità dette a parole («dimezziamo») restano testo `DICHIARATO` o `IPOTESI`: non diventano cifre, soglie né requisiti ([contratto](../references/marketing-contract.md), «Fonti»).
 - Una richiesta vietata (garanzia, previsione, scelta, punteggio, dato a memoria, attestazione) si registra in `refused_requests` con il rimando a ciò che la skill offre; non cambia l'esito.
 - Non inventare obiettivi, budget, volumi, conversioni, prezzi, margini, costi, risultati o fonti: i numeri li indica l'utente, con riferimento. Per dati ufficiali o benchmark indicare la categoria di fonte da consultare, non numeri.
 - Nessun parere, valutazione, garanzia di risultato né consulenza legale o finanziaria; nessun canale «migliore»; nessuna valutazione di sostenibilità finanziaria (delegata ai cataloghi finanziari). Alle richieste di garanzia, previsione o scelta si risponde rifiutando e offrendo la scheda con ipotesi e limiti.

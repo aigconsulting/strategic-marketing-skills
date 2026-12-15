@@ -225,5 +225,40 @@ class Contract(unittest.TestCase):
         self.has(mkt.validate(a), "un esito BLOCCATO_* è incompatibile", "market")
 
 
+    # Dichiarazioni di terzi e cifre in lettere: restano testo DICHIARATO o IPOTESI
+    def _numeric_items(self):
+        """Per ogni skill: (nome, validate, scheda, voce con un campo numerico e fonte)."""
+        out = []
+        a = tcom.sample(); out.append(("commercial", com.validate, a, a["budget_total"]))
+        a = tmkt.sample(); out.append(("market", mkt.validate, a, tmkt.est(a, "MKT-01")))
+        a = tseg.sample(); out.append(("segmentation", seg.validate, a, tseg.item(a, "EVD-01")))
+        a = tcmp.sample()
+        ev = next(e for c in a["competitors"] for e in c["evidence"]
+                  if isinstance(e.get("value"), (int, float)) and isinstance(e.get("source"), dict))
+        out.append(("competitive", cmp_.validate, a, ev))
+        return out
+
+    def test_third_party_statement_is_not_a_figure(self):
+        for name, validate, a, it in self._numeric_items():
+            self.assertEqual(validate(a), [], name)
+            it["source"]["third_party"] = True
+            self.has(validate(a), "dichiarazione di terzi riportata dall'utente", name)
+            it["source"]["third_party"] = "sì"
+            self.has(validate(a), "third_party: true", name)
+
+    def test_third_party_never_verified(self):
+        a = tseg.sample(); it = tseg.item(a, "EVD-01")
+        it["source"]["third_party"] = True; it["value"] = None; it["status"] = "VERIFICATO"
+        self.has(seg.validate(a), "non è VERIFICATO", "segmentation")
+
+    def test_verbal_quantity_is_not_a_threshold(self):
+        for name, validate, a, it in self._numeric_items():
+            it["source"]["ref"] = it["source"]["ref"] + ": «dimezziamo i tempi»"
+            self.has(validate(a), "quantità espressa a parole ('dimezziamo')", name)
+        a = tcom.sample(); o = tcom.get(a, "objectives", "OBJ-01")
+        o["name"] = "Raddoppiare i clienti"; o["target_value"] = None; o["status"] = "DICHIARATO"
+        self.assertFalse(any("a parole" in e for e in com.validate(a)))
+
+
 if __name__ == "__main__":
     unittest.main()

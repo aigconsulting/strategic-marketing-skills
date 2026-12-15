@@ -38,6 +38,7 @@ Obiettivi, perimetro geografico, categoria, segmento, periodo, unità e valuta, 
 Scheda come in [market-sizing-template.md](references/market-sizing-template.md), con esempio sintetico in [example-market-analysis.json](references/example-market-analysis.json). Contratto comune: [marketing-contract.md](../references/marketing-contract.md). Casi di prova: [test-cases.md](references/test-cases.md).
 
 ## Guardrail
+- Dichiarazioni di terzi riferite dall'utente (`source.third_party` `true`) e quantità dette a parole («dimezziamo») restano testo `DICHIARATO` o `IPOTESI`: non diventano cifre, soglie né requisiti ([contratto](../references/marketing-contract.md), «Fonti»).
 - Una richiesta vietata (garanzia, previsione, scelta, punteggio, dato a memoria, attestazione) si registra in `refused_requests` con il rimando a ciò che la skill offre; non cambia l'esito.
 - Non inventare dati, quote di mercato, volumi, costi o fonti; nessun ricavo garantito.
 - Non equiparare mercato totale a ricavi ottenibili né presentare il SOM come previsione.

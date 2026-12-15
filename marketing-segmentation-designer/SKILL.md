@@ -42,6 +42,7 @@ Soggetto (offerta o attività) e mercato, geografia, periodo (se noti), data del
 Scheda come in [segmentation-template.md](references/segmentation-template.md), con esempio sintetico in [example-segmentation.json](references/example-segmentation.json). Contratto comune: [marketing-contract.md](../references/marketing-contract.md). Casi di prova: [test-cases.md](references/test-cases.md); esiti: [eval-results.md](references/eval-results.md).
 
 ## Guardrail
+- Dichiarazioni di terzi riferite dall'utente (`source.third_party` `true`) e quantità dette a parole («dimezziamo») restano testo `DICHIARATO` o `IPOTESI`: non diventano cifre, soglie né requisiti ([contratto](../references/marketing-contract.md), «Fonti»).
 - Una richiesta vietata (garanzia, previsione, scelta, punteggio, dato a memoria, attestazione) si registra in `refused_requests` con il rimando a ciò che la skill offre; non cambia l'esito.
 - Non inventare dati, dimensioni di mercato, percentuali, obblighi, risultati, costi o fonti. Per dati ufficiali indicare la categoria di fonte da consultare (statistiche ufficiali, camere di commercio, rapporti di settore datati), non numeri.
 - Nessun parere, valutazione, garanzia di risultato né consulenza legale o finanziaria; nessun segmento "migliore" né target consigliato.
