@@ -19,7 +19,7 @@ from marketing_common import (  # noqa: E402
 )
 
 TYPES = ("diretto", "indiretto", "alternativa")
-DIMENSIONS = ("offerta", "prezzo", "canali", "differenziazione", "limiti", "quota_di_mercato")
+DIMENSIONS = ("offerta", "prezzo", "canali", "differenziazione", "limiti", "quota_di_mercato", "diffusione")
 SOURCED_ONLY = ("prezzo", "quota_di_mercato")
 FORBIDDEN_KEYS = {
     "punteggio", "score", "punteggio_superiorita", "superiority_score", "ranking",
@@ -118,6 +118,13 @@ def _evidence(ev, tag, ctx, errors):
                 errors.append(f"{tag}: {dim} solo con fonte identificabile, non stimato né inventato")
             if dim == "quota_di_mercato" and _num(value) and value > 1:
                 errors.append(f"{tag}.value: quota tra 0 e 1")
+    if dim == "diffusione" and value is not None:
+        # diffusione qualitativa di un concorrente o di un'alternativa («molti ristoratori fanno da sé»): solo testo,
+        # mai una cifra o una quota; detta dall'utente è DICHIARATO con riferimento, supposta è IPOTESI
+        if not isinstance(value, str):
+            errors.append(f"{tag}.value: diffusione è una descrizione qualitativa (testo); una cifra va in quota_di_mercato con fonte")
+        if status not in ("VERIFICATO", "DICHIARATO", "IPOTESI", "DA_CONFERMARE"):
+            errors.append(f"{tag}: diffusione con stato VERIFICATO, DICHIARATO, IPOTESI o DA_CONFERMARE")
     if dim == "prezzo" and _num(value):
         if not (_text(ev.get("unit")) and _text(ev.get("currency"))):
             errors.append(f"{tag}: un prezzo richiede unit e currency")

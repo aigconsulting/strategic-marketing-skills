@@ -341,7 +341,7 @@ class ValidateSegmentation(unittest.TestCase):
         a = sample(); a["outcome"] = "BLOCCATO_DA_FONTI"; a["market_total"] = None
         self.bad(a, "incompatibile con dati VERIFICATI")  # segmenti con dati verificati
         a = sample(); a["outcome"] = "BLOCCATO_DA_DATI"; a["market_total"] = None
-        self.bad(a, "BLOCCATO_DA_DATI richiede segments vuoto")
+        self.bad(a, "un esito BLOCCATO_* è incompatibile")
 
     def test_blocked_from_sources_allows_nominated_segments_without_values(self):
         a = sample(); a["outcome"] = "BLOCCATO_DA_FONTI"; a["market_total"] = None
@@ -370,6 +370,61 @@ class ValidateSegmentation(unittest.TestCase):
         a = sample(); m = a["market_total"]
         m["status"] = "VERIFICATO"; m["source"]["examined"] = False
         self.bad(a, "VERIFICATO richiede fonte esaminata")
+
+
+USER = {"ref": "Messaggio dell'utente del 2026-03-01", "date": "2026-03-01", "examined": False}
+
+
+class Themes679(unittest.TestCase):
+    """Tema 6 (segmenti dell'utente), 7 (criteri non applicabili) e 9 (acquirenti di tipo diverso)."""
+
+    def bad(self, doc, fragment):
+        errs = validate(doc)
+        self.assertTrue(any(fragment in e for e in errs), f"{fragment!r} non trovato in {errs}")
+
+    def test_excluded_criteria(self):
+        a = sample(); s = seg(a, "SEG-01")
+        s["excluded_criteria"] = [{"criterion_id": "CRT-02", "status": "NON_APPLICABILE",
+                                   "reason": "L'utente non applica la frequenza a questo segmento", "source": dict(USER)}]
+        self.assertEqual(validate(a), [])
+        s["excluded_criteria"][0]["status"] = "DA_CONFERMARE"
+        self.bad(a, "excluded_criteria[0].status")
+        s["excluded_criteria"][0].update(status="NON_APPLICABILE", reason=None)
+        self.bad(a, "excluded_criteria[0].reason")
+        s["excluded_criteria"][0].update(reason="Motivo", criterion_id="CRT-01")
+        self.bad(a, "anche fra i criteri che definiscono il segmento")
+        s["excluded_criteria"][0].update(criterion_id="CRT-02", source=None)
+        self.bad(a, "excluded_criteria[0].source.ref")
+
+    def test_excluded_criteria_do_not_block_complete(self):
+        a = make_complete(sample())
+        a["segments"][0]["criteria_ids"] = ["CRT-01"]
+        a["segments"][0]["excluded_criteria"] = [{"criterion_id": "CRT-02", "status": "NON_APPLICABILE",
+                                                  "reason": "Non applicato dall'utente", "source": dict(USER)}]
+        self.assertEqual(validate(a), [])
+
+    def test_mixed_buyer_types_need_approved_criterion(self):
+        a = make_complete(sample())
+        s2 = copy.deepcopy(a["segments"][0]); s2["id"] = "SEG-09"; s2["name"] = "Ristoranti"
+        s2["size"] = dict(s2["size"], id="EVD-90", unit="locali", value=40000)
+        for off, k in ((91, "characteristics"), (101, "needs")):
+            for i, e in enumerate(s2[k]):
+                e["id"] = f"EVD-{off + i}"
+        a["segments"].append(s2)
+        self.bad(a, "tipo_acquirente DECISIONE_APPROVATA")
+        a["criteria"].append({"id": "CRT-03", "name": "Tipo di acquirente (famiglia o locale)", "type": "tipo_acquirente",
+                              "observable": True, "status": "DECISIONE_APPROVATA", "approved_by": "utente",
+                              "approved_on": "2026-03-01"})
+        self.assertEqual(validate(a), [])
+
+    def test_user_named_segment_declared_is_a_result(self):
+        a = sample()
+        a["segments"] = [seg(a, "SEG-02")]
+        s = a["segments"][0]; s.update(status="DICHIARATO", source=dict(USER))
+        a["market_total"] = None; a["outcome"] = "BLOCCATO_DA_DATI"
+        self.bad(a, "un esito BLOCCATO_* è incompatibile")
+        a["outcome"] = "PARZIALE"
+        self.assertEqual(validate(a), [])
 
 
 if __name__ == "__main__":

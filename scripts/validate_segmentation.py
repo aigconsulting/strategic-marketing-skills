@@ -25,7 +25,7 @@ from marketing_common import (  # noqa: E402
 
 CRITERION_TYPES = (
     "geografico", "demografico", "firmografico", "comportamentale", "bisogni", "canale", "valore",
-    "tecnico", "uso",
+    "tecnico", "uso", "tipo_acquirente",
 )
 CRITERION_STATUSES = ("PROPOSTA", "DECISIONE_APPROVATA", "DA_CONFERMARE")
 CHAR_DIMENSIONS = ("profilo", "comportamento", "canali", "disponibilita_a_pagare", "accessibilita", "attrattivita")
@@ -166,6 +166,34 @@ def _evidence(ev, tag, dims, ctx, errors):
     return status
 
 
+def _excluded(s, tag, cids, crit_ids, as_of, errors):
+    """excluded_criteria: criteri che l'utente dichiara non applicabili a un segmento (NON_APPLICABILE con motivo
+    e riferimento a chi l'ha deciso). Una non applicazione decisa non è una lacuna e non impedisce COMPLETO."""
+    ex = s.get("excluded_criteria", [])
+    if not isinstance(ex, list):
+        errors.append(f"{tag}.excluded_criteria: elenco (anche vuoto)")
+        return
+    for j, e in enumerate(ex):
+        etag = f"{tag}.excluded_criteria[{j}]"
+        if not isinstance(e, dict):
+            errors.append(f"{etag}: oggetto con criterion_id, status, reason, source")
+            continue
+        cid = e.get("criterion_id")
+        if cid not in crit_ids:
+            errors.append(f"{etag}.criterion_id: {cid!r} non è un criterio dichiarato in criteria")
+        elif cid in cids:
+            errors.append(f"{etag}.criterion_id: {cid} è anche fra i criteri che definiscono il segmento")
+        if e.get("status") != "NON_APPLICABILE":
+            errors.append(f"{etag}.status: NON_APPLICABILE (criterio che non si applica al segmento)")
+        if not _real_text(e.get("reason")):
+            errors.append(f"{etag}.reason: motivo richiesto (perché il criterio non si applica)")
+        src = e.get("source")
+        if not (isinstance(src, dict) and _text(src.get("ref"))):
+            errors.append(f"{etag}.source.ref: riferimento a chi ha deciso la non applicazione (messaggio dell'utente)")
+        else:
+            _check_source(src, f"{etag}.source", as_of, errors, False)
+
+
 def _all_items(doc):
     items = []
     if isinstance(doc.get("market_total"), dict):
@@ -176,6 +204,8 @@ def _all_items(doc):
         items.append(s)
         if isinstance(s.get("size"), dict):
             items.append(s["size"])
+        if isinstance(s.get("excluded_criteria"), list):
+            items += [e for e in s["excluded_criteria"] if isinstance(e, dict)]
         for k in ("characteristics", "needs"):
             if isinstance(s.get(k), list):
                 items += [e for e in s[k] if isinstance(e, dict)]
@@ -238,8 +268,6 @@ def validate(doc):
         mt = None
     if not segs and not blocked and not (outcome == "PARZIALE" and mt is not None):
         errors.append("segments: elenco non vuoto richiesto (vuoto solo con esito BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI, oppure PARZIALE con market_total presente)")
-    if outcome == "BLOCCATO_DA_DATI" and segs:
-        errors.append("outcome: BLOCCATO_DA_DATI richiede segments vuoto; con segmenti registrati (anche IPOTESI) usare PARZIALE")
     flagged = False
     not_ok = []  # elementi che impediscono COMPLETO (stato fuori da COMPLETE_OK)
     unexamined = False
@@ -302,6 +330,7 @@ def validate(doc):
                 errors.append(f"{tag}.criteria_ids: {cid!r} non è un criterio dichiarato in criteria")
         if complete and not cids:
             errors.append(f"{tag}.criteria_ids: COMPLETO richiede almeno un criterio per segmento")
+        _excluded(s, tag, cids, crit_ids, as_of, errors)
         if status in FLAGGED:
             flagged = True
         if status not in COMPLETE_OK:
@@ -355,6 +384,11 @@ def validate(doc):
     if complete:
         if not crits:
             errors.append("criteria: COMPLETO richiede almeno un criterio")
+        units = {s["size"].get("unit") for s in segs if isinstance(s, dict) and isinstance(s.get("size"), dict)
+                 and s["size"].get("value") is not None}
+        if len(units) > 1 and not any(c.get("type") == "tipo_acquirente" and c.get("status") == "DECISIONE_APPROVATA"
+                                      for c in crit_ids.values()):
+            errors.append(f"criteria: segmenti con acquirenti di tipo diverso (unità {', '.join(sorted(map(str, units)))}): COMPLETO richiede un criterio di tipo tipo_acquirente DECISIONE_APPROVATA")
         if flagged:
             errors.append("outcome: esito COMPLETO incompatibile con dati MANCANTE, DA_CONFERMARE, CONFLITTO_FONTI o NON_VERIFICABILE")
         if unexamined:

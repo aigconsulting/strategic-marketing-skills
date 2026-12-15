@@ -268,5 +268,18 @@ class ValidateCompetitive(unittest.TestCase):
         self.bad(a, "approved_by")
 
 
+class Diffusion(unittest.TestCase):
+    def test_diffusion_is_qualitative(self):
+        a = sample(); ev = a["competitors"][0]["evidence"][0]
+        ev.update(dimension="diffusione", value="Molti ristoratori preparano le conserve da sé", unit=None, currency=None,
+                  status="DICHIARATO", conversion=None)
+        ev.pop("conversion", None)
+        self.assertEqual([e for e in validate(a) if ev["id"] in e], [])
+        ev["value"] = 0.4
+        self.assertTrue(any("diffusione è una descrizione qualitativa" in e for e in validate(a)))
+        ev["value"] = "Molti"; ev["status"] = "PROPOSTA"
+        self.assertTrue(any("diffusione con stato" in e for e in validate(a)))
+
+
 if __name__ == "__main__":
     unittest.main()
